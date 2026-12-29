@@ -49,7 +49,6 @@ const scene = (() => {
   }
 
   function bridge(width,gap,start,count) {
-    const span = (count-1)*gap;
     return `<svg aria-hidden="true" class="viaduct" width="${width}" height="244">
       <defs>
         <pattern id="ties" width="11" height="22" patternUnits="userSpaceOnUse">
@@ -73,12 +72,10 @@ const scene = (() => {
       <use href="#rails" y="110"/><use href="#rails" y="164"/>
       <path d="M0 188h${width}" stroke="var(--edge)" stroke-width="4"/>
       <path d="M0 196h${width}" stroke="var(--shade)" stroke-width="5"/>
-      ${repeat(count,i=>`<g transform="translate(${start+i*gap} 0)">
-        <path d="M-44 159h88v5h-88Z" fill="var(--steel)"/>
-        <path d="M-40 159q-4 0-3-4l6-16q2-4 6-4h80q5 0 3 5l-6 15q-1 4-6 4Z" fill="var(--platform)"/>
-        <path d="M-36 138h86M-41 156h85" stroke="#ebae40" stroke-width="2" stroke-dasharray="4 1"/>
-      </g>`)}
-      <path d="M${start} 148h${span}" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
+      <path d="M0 158h${width}v5H0Z" fill="var(--steel)"/>
+      <path d="M0 135h${width}v24H0Z" fill="var(--platform)"/>
+      <path d="M0 138h${width}M0 156h${width}" stroke="#e3ae52" opacity=".72" stroke-width="1.5"/>
+      <path d="M0 148h${width}" stroke="var(--line)" stroke-width="3"/>
     </svg>`;
   }
 

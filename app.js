@@ -9,24 +9,21 @@ let LINE_DATA_CACHE = {};  // id -> data/line-{id}.json
 let state = {
   lineId: '22',
   stationIndex: { '22': 6, '6': 28, '1': 18, '5': 17, '10': 19, '14': 22 },
-  walkMin: 8,
+  walks: {},
+  walkOff: false,
   offsetMin: 0,
   dayMode: 'auto', // auto | weekday | weekend
-  favorites: [
-    { lineId: '22', index: 6, name: '运河商务区' },
-    { lineId: '22', index: 11, name: '燕郊' },
-    { lineId: '6', index: 28, name: '运河商务区' },
-    { lineId: '1', index: 18, name: '国贸' },
-    { lineId: '10', index: 19, name: '国贸' }
-  ],
-  nearest: null,
-  nearbyList: []
+  favorites: []
 };
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
   if (saved) {
-    state = { ...state, ...saved, nearest: null, nearbyList: [] };
+    // 旧版只有全局分钟数，无法区分手填还是上一次的定位结果。
+    if (Array.isArray(saved.favorites) && !localStorage.getItem('subway.previous-favorites')) {
+      localStorage.setItem('subway.previous-favorites', JSON.stringify(saved.favorites));
+    }
+    state = { ...state, ...saved, favorites: [] };
   }
 } catch (e) {}
 
@@ -34,10 +31,10 @@ function saveState() {
   const toSave = {
     lineId: state.lineId,
     stationIndex: state.stationIndex,
-    walkMin: state.walkMin,
+    walks: state.walks,
+    walkOff: state.walkOff,
     offsetMin: state.offsetMin,
-    dayMode: state.dayMode,
-    favorites: state.favorites
+    dayMode: state.dayMode
   };
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave)); } catch (e) {}
 }
@@ -97,8 +94,6 @@ async function init() {
       if (!ln.stations[state.stationIndex[ln.id]]) state.stationIndex[ln.id] = 0;
     });
     if (!current()) state.lineId = LINES_INDEX[0].id;
-    state.favorites = state.favorites.filter(f => LINE_MAP[f.lineId]?.stations[f.index])
-      .map(f=>({...f,name:LINE_MAP[f.lineId].stations[f.index].name}));
     saveState();
     await loadLineData(state.lineId);
     renderLineTabs();
@@ -424,7 +419,7 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
 // 先加载成功再提交选站，连续点击时只采用最后一次操作。
 let requestId = 0;
 function switchLine(id) { return jumpStation(id, state.stationIndex[id]); }
-async function jumpStation(id, idx, walk) {
+async function jumpStation(id, idx) {
   const token = ++requestId;
   const changed = id !== state.lineId;
   notice(LINE_DATA_CACHE[id] ? '' : '正在加载' + LINE_MAP[id].name + '…');
@@ -432,7 +427,7 @@ async function jumpStation(id, idx, walk) {
     await loadLineData(id);
   } catch (error) {
     if (token === requestId) {
-      notice('加载失败，仍显示原车站。', () => jumpStation(id,idx,walk));
+      notice('加载失败，仍显示原车站。', () => jumpStation(id,idx));
       console.error(error);
     }
     return false;
@@ -441,12 +436,52 @@ async function jumpStation(id, idx, walk) {
   notice('');
   state.lineId = id;
   state.stationIndex[id] = idx;
-  if (typeof walk === 'number') state.walkMin = walk;
   saveState();
   renderStation(changed);
   return true;
 }
 
+// 定位只留在本页内存中，切站后用同一定位点重新求距离。
+let walkOrigin, walkExpiry;
+const walkKey = () => state.lineId+':'+selected();
+function estimateWalk() {
+  const st = current()?.stations[selected()];
+  if (!walkOrigin || !st || Date.now()>=walkExpiry) return null;
+  const meters=haversineMeters(walkOrigin.lat,walkOrigin.lng,st.lat,st.lng);
+  const minutes=Math.round(meters*1.25/75+3);
+  return minutes<=45 ? minutes : null;
+}
+function walkMinutes() {
+  if (state.walkOff) return null;
+  return state.walks[walkKey()] ?? estimateWalk();
+}
+function changeWalkMode(mode) {
+  if (mode!=='manual') state.walkOff=mode==='off';
+  if (mode==='auto') delete state.walks[walkKey()];
+  if (mode==='manual' && !state.walks[walkKey()]) {
+    $('walkEntry').hidden=false;
+    $('walkHint').textContent='输入 1 至 120 分钟，仅用于当前站。';
+    $('walkInput').value=estimateWalk() ?? '';
+    $('walkInput').focus();
+    $('walkInput').select();
+    return;
+  }
+  if (mode==='manual') state.walkOff=false;
+  saveState();
+  renderSettings();
+  tick();
+}
+function setManualWalk(input) {
+  if (!input.checkValidity() || !input.value) {
+    input.reportValidity();
+    return;
+  }
+  state.walkOff=false;
+  state.walks[walkKey()]=Number(input.value);
+  saveState();
+  renderSettings();
+  tick();
+}
 function requestLocation() {
   const btn = $('locBtn'), banner = $('locBanner');
   const label = btn.querySelector('span');
@@ -477,16 +512,15 @@ function requestLocation() {
     candidates.sort((a, b) => a.dist - b.dist);
     const nearby = candidates.slice(0,4);
     const best = nearby[0];
-    const walkTime = c => Math.max(3, Math.min(40, Math.round(c.dist * 1.25 / 75 + 3)));
-    state.nearest = best;
-    state.nearbyList = nearby;
-    const success = await jumpStation(best.lineId, best.index, walkTime(best));
+    walkOrigin=gcj;
+    walkExpiry=Date.now()+10*60*1000;
+    const success = await jumpStation(best.lineId,best.index);
     if (!success) return;
     banner.hidden = false;
-    banner.innerHTML = `<div class="row">附近车站 · 已估算步行与进站时间
+    banner.innerHTML = `<div class="row">附近车站 · 直线距离
       <button aria-label="收起" onclick="this.parentElement.parentElement.hidden=true">${icon('close')}</button></div>
       <div class="row choices">${nearby.map(c => stationButton(c.lineId,c.index,
-        c.dist > 1000 ? (c.dist/1000).toFixed(2)+' km' : Math.round(c.dist)+' m',walkTime(c))).join('')}</div>`;
+        c.dist > 1000 ? (c.dist/1000).toFixed(2)+' km' : Math.round(c.dist)+' m')).join('')}</div>`;
   }, () => {
     if (token === requestId) fail();
     else { btn.disabled = false; label.textContent = '定位最近站'; }
@@ -499,9 +533,9 @@ function renderLineTabs() {
       <i style="background:${ln.color}"></i>${ln.shortName}
     </button>`).join('');
 }
-function stationButton(id,idx,extra='',walk) {
+function stationButton(id,idx,extra='') {
   const ln = LINE_MAP[id];
-  return `<button class="stationChoice" onclick="jumpStation('${id}',${idx},${walk})">
+  return `<button class="stationChoice" onclick="jumpStation('${id}',${idx})">
     <b style="--route:${ln.color}">${id}</b>${ln.stations[idx].name}
     ${extra ? '<small>'+extra+'</small>' : ''}</button>`;
 }
@@ -532,7 +566,6 @@ function openSettings() {
   $('settings').showModal();
 }
 function adjustSetting(key, delta) {
-  if (key === 'walkMin') state.walkMin = Math.max(1, Math.min(45, state.walkMin + delta));
   if (key === 'offsetMin') state.offsetMin = Math.max(-10, Math.min(10, state.offsetMin + delta));
   saveState();
   renderSettings();
@@ -558,16 +591,25 @@ function toggleFavorite() {
 
 function renderSettings() {
   const offset = (state.offsetMin > 0 ? '+' : '') + state.offsetMin;
-  $('walkMinVal').textContent = state.walkMin + ' 分钟';
+  const manual=state.walks[walkKey()];
+  const minutes=walkMinutes();
+  $('walkMode').value=state.walkOff?'off':manual?'manual':'auto';
+  $('walkEntry').hidden=state.walkOff || !manual;
+  $('walkInput').value=manual ?? '';
+  $('walkHint').textContent=state.walkOff ? '已关闭所有车站的出门提醒。' : manual
+    ? '手动时间只用于当前站，切换到自动估算即可清除。'
+    : '定位后按当前站的距离估算步行和进站时间。定位超过 10 分钟或预计超过 45 分钟时暂停提醒。';
   $('offsetMinVal').textContent = offset + ' 分钟';
   $('modeSelect').value = state.dayMode;
-  $('walkSummary').textContent = '进站 ' + state.walkMin + ' 分钟' + (state.offsetMin ? ' · 校时 ' + offset : '');
+  $('walk').hidden=minutes===null;
+  $('walkSummary').textContent=minutes===null?'':(manual?'进站 ':'进站约 ')+minutes+' 分钟'+(state.offsetMin?' · 校时 '+offset:'');
+  $('walk').title=manual?'本站手动设置的步行与进站时间':'按最近一次定位估算的步行与进站时间';
 }
 function renderFavorites() {
   const saved = state.favorites.some(f => f.lineId === state.lineId && f.index === selected());
   const btn = $('favToggleBtn');
   btn.setAttribute('aria-pressed', saved);
-  btn.title = saved ? '取消收藏' : '收藏本站';
+  btn.title = saved ? '从共享常坐站移除' : '添加到共享常坐站';
   btn.setAttribute('aria-label', btn.title);
   if ($('favBar').querySelector('.dragging')) return;
   $('favBar').innerHTML = state.favorites.map(f => stationButton(f.lineId,f.index)).join('') || '点站名旁的星标添加常坐站';
@@ -636,6 +678,7 @@ function renderArrival(dir, list) {
   if (!first) {
     const st = current().stations[selected()];
     const terminal = !current().isLoop && selected() === (dir==='up'?0:current().stations.length-1);
+    advice.hidden=false;
     advice.className = 'advice';
     setText(advice,st.note === '暂缓开通' ? '本站暂缓开通' : terminal ? '本站为该方向终点站' : '暂无后续班次');
     return;
@@ -646,23 +689,29 @@ function renderArrival(dir, list) {
   setText(nums[1],String(seconds%60).padStart(2,'0'));
   setText(card.querySelector('.scheduled strong'),fmtClock(first.arrMin));
   setText(card.querySelector('.terminus'),[first.tag,first.terminal && '终点 '+first.terminal].filter(Boolean).join(' · '));
-  const margin = first.wait-state.walkMin;
-  let tone, tip;
-  if (margin >= 3) {
-    tone = 'go';
-    tip = '从容出门 · '+Math.floor(margin)+' 分钟后出发';
-  } else if (margin >= 0) {
-    tone = 'hurry';
-    tip = '现在出发 · 余量约 '+Math.round(margin)+' 分钟';
+  const walk=walkMinutes();
+  advice.hidden=walk===null;
+  if (walk!==null) {
+    const margin = first.wait-walk;
+    let tone, tip;
+    if (margin >= 3) {
+      tone = 'go';
+      tip = '从容出门 · '+Math.floor(margin)+' 分钟后出发';
+    } else if (margin >= 0) {
+      tone = 'hurry';
+      tip = '现在出发 · 余量约 '+Math.round(margin)+' 分钟';
+    } else {
+      tone = 'miss';
+      const next = list.find(x => x.wait >= walk);
+      const left = next && Math.floor(next.wait-walk);
+      tip = next ? '改乘 '+fmtClock(next.arrMin)+' · '+ (left ? left+' 分钟后出发' : '现在出发')
+        : '这班赶不上 · 进站需 '+walk+' 分钟';
+    }
+    if (!advice.classList.contains(tone)) advice.className = 'advice '+tone;
+    setText(advice,tip);
   } else {
-    tone = 'miss';
-    const next = list.find(x => x.wait >= state.walkMin);
-    const left = next && Math.floor(next.wait-state.walkMin);
-    tip = next ? '改乘 '+fmtClock(next.arrMin)+' · '+ (left ? left+' 分钟后出发' : '现在出发')
-      : '这班赶不上 · 进站需 '+state.walkMin+' 分钟';
+    setText(advice,'');
   }
-  if (!advice.classList.contains(tone)) advice.className = 'advice '+tone;
-  setText(advice,tip);
   const later = card.querySelector('.later');
   const html = list.length > 1 ? '后续' + list.slice(1).map(x =>
     `<span title="终点 ${x.terminal}"><b>${fmtClock(x.arrMin)}</b> ${x.tag} · ${Math.round(x.wait)}分</span>`).join('') : '今日最后一班';
@@ -757,7 +806,6 @@ function markStation() {
   for (const btn of $('trackCanvas').querySelectorAll('.stop')) {
     const idx = +btn.dataset.index;
     btn.setAttribute('aria-pressed',idx === selected());
-    btn.classList.toggle('nearest',state.nearest?.lineId === state.lineId && state.nearest.index === idx);
   }
 }
 function inspect(id) {
@@ -852,6 +900,11 @@ function tick() {
   setText($('clockTime'),now.toTimeString().slice(0,8));
   setText($('periodTag'),getDayType(now).label);
   if (!data || !$('up')) return;
+  if (walkOrigin && Date.now()>=walkExpiry) {
+    walkOrigin=null;
+    $('locBanner').hidden=true;
+    renderSettings();
+  }
   const next = data.mode === 'exact' ? computeExactNext : computeModelNext;
   for (const dir of directions) renderArrival(dir,next(meta,data,selected(),dir,now));
   if (!demoTimer) renderTrains(now);

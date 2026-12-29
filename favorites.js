@@ -61,22 +61,13 @@ function setupFavoriteSort() {
   for (const type of ['pointerup','pointercancel','lostpointercapture']) bar.addEventListener(type,finish);
 }
 
-// 收藏采用“线路:序号”，改站名后仍能定位。令牌只在 HttpOnly Cookie 中。
-const syncKey = 'subway.favorites.sync.v1';
+// 只缓存新的公开表。旧版私有列表不会自动上传。
+const syncKey = 'subway.public-stations.v1';
 const keys = () => state.favorites.map(f=>f.lineId+':'+f.index);
 const same = (a,b) => a.join()===b.join();
 let cloud, busy = false, retrySync = false;
-function setCloud(value) {
-  cloud = value;
-  try {
-    if (value) localStorage.setItem(syncKey,JSON.stringify(value));
-    else localStorage.removeItem(syncKey);
-  } catch {}
-  $('syncOpen').textContent = cloud ? '已同步' : '跨端同步';
-  $('syncLocal').hidden = !!cloud;
-  $('syncRemote').hidden = !cloud;
-  $('inviteBtn').textContent = cloud ? '生成新配对码' : '生成配对码';
-  $('deviceCount').textContent = cloud ? '已连接 '+cloud.count+' 台设备' : '';
+function cacheFavorites() {
+  try { localStorage.setItem(syncKey,JSON.stringify({cloud,draft:keys()})); } catch {}
 }
 function applyKeys(items) {
   if (same(keys(),items)) return;
@@ -85,7 +76,6 @@ function applyKeys(items) {
     const index = Number(id);
     return {lineId,index,name:LINE_MAP[lineId].stations[index].name};
   });
-  saveState();
   renderFavorites();
 }
 function mergeFavoriteKeys(base,local,remote) {
@@ -96,107 +86,76 @@ function mergeFavoriteKeys(base,local,remote) {
   const ordered = reordered ? [...local,...remote] : [...remote,...local];
   return [...new Set(ordered)].filter(k=>!base.includes(k) || (local.includes(k)&&remote.includes(k)));
 }
-async function requestSync(action,params={}) {
-  const controller = new AbortController();
-  const timer = setTimeout(()=>controller.abort(),9000);
+
+function favoritesChanged() {
+  renderFavorites();
+  cacheFavorites();
+  syncFavorites();
+}
+function syncLabel(label) {
+  $('syncOpen').textContent=label;
+  $('favToggleBtn').disabled=!cloud;
+}
+async function requestSync(sent) {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),9000);
   try {
-    const res = await fetch('/api/favorites',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action,...params}),signal:controller.signal
-    });
-    const data = await res.json();
-    if (res.ok || (action==='write' && res.status===409 && data.items)) return data;
-    if (res.status===401) setCloud(null);
-    throw new Error(({400:'请检查配对码',401:'配对已解除，本机收藏仍保留',410:'配对码已失效或已使用',429:'操作频繁，请稍后再试'})[res.status] || '同步暂不可用，本机收藏仍保留');
+    const opts=sent ? {
+      method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({items:sent,revision:cloud.revision}),keepalive:true
+    } : {};
+    const res=await fetch('/api/favorites',{...opts,cache:'no-store',credentials:'omit',signal:controller.signal});
+    if (!res.ok && res.status!==409) throw new Error('HTTP '+res.status);
+    const snapshot=await res.json();
+    if (!Number.isSafeInteger(snapshot.revision) || !Array.isArray(snapshot.items) ||
+      !snapshot.items.every(k=>{const [id,i]=k.split(':');return LINE_MAP[id]?.stations[i];}))
+      throw new Error('Invalid station list');
+    return {snapshot,accepted:res.ok};
   } finally { clearTimeout(timer); }
 }
-function acceptSnapshot(snapshot,base) {
-  const {items,revision,count}=snapshot;
-  const merged=mergeFavoriteKeys(base,keys(),items);
-  applyKeys(merged);
-  setCloud({items,revision,count});
-}
-async function syncFavorites(action='refresh') {
+async function syncFavorites() {
   if (busy) { retrySync=true; return; }
-  if (action==='refresh' && (!cloud || $('favBar').querySelector('.dragging'))) return;
-  busy = true;
-  $('syncControls').disabled = true;
-  const msg = $('syncStatus');
-  msg.textContent='正在同步…';
+  if ($('favBar').querySelector('.dragging')) return;
+  busy=true;
   try {
-    if (action==='leave' || action==='revoke') {
-      await requestSync(action);
-      $('inviteBox').hidden=true;
-      if (action==='leave') {
-        setCloud(null);
-        msg.textContent='已断开，本机收藏仍保留';
+    for (let i=0;i<4;i++) {
+      const sent=cloud && !same(keys(),cloud.items) ? keys() : null;
+      if (sent || !cloud) syncLabel('同步中…');
+      const {snapshot,accepted}=await requestSync(sent);
+      if ($('favBar').querySelector('.dragging')) {
+        setTimeout(syncFavorites,500);
+        return;
+      }
+      const merged=cloud ? mergeFavoriteKeys(sent && accepted ? sent : cloud.items,keys(),snapshot.items) : snapshot.items;
+      cloud=snapshot;
+      applyKeys(merged);
+      cacheFavorites();
+      if (same(keys(),cloud.items)) {
+        syncLabel('已同步');
         return;
       }
     }
-    if (action==='join') {
-      const code = $('pairCode').value.toUpperCase().replace(/[\s-]/g,'');
-      if (!/^[A-Z2-9]{16}$/.test(code)) throw new Error('请输入 16 位配对码');
-      const remote=await requestSync('join',{code});
-      // 全新浏览器的默认示例不应恢复用户已经删除的收藏。
-      const existing=keys();
-      const extras=same(existing,['22:6','22:11','6:28','1:18','10:19']) ? [] : existing;
-      setCloud({items:remote.items,revision:remote.revision,count:remote.count});
-      applyKeys([...new Set([...remote.items,...extras])]);
-      $('pairCode').value='';
-    } else if (action==='invite') {
-      const {code,...snapshot}=await requestSync('invite',{items:keys()});
-      acceptSnapshot(snapshot,cloud?.items || snapshot.items);
-      $('inviteCode').textContent=code.match(/.{4}/g).join('-');
-      $('inviteBox').hidden=false;
-      $('expires').textContent='仅限一次，'+new Date(Date.now()+600000).toTimeString().slice(0,5)+' 前有效';
-    } else {
-      const remote = await requestSync('read');
-      acceptSnapshot(remote,cloud.items);
-    }
-    for (let tries=0; tries<3 && !same(keys(),cloud.items); tries++) {
-      const sent=keys();
-      const result=await requestSync('write',{items:sent,revision:cloud.revision});
-      acceptSnapshot(result,same(sent,result.items)?sent:cloud.items);
-    }
-    if (!same(keys(),cloud.items)) throw new Error('待同步，稍后自动重试');
-    msg.textContent='已同步 · '+new Date().toTimeString().slice(0,8);
-  } catch (error) {
-    if (cloud) $('syncOpen').textContent='待同步';
-    msg.textContent=/[\u4e00-\u9fff]/.test(error.message) ? error.message : '网络异常，收藏已保留在本机';
+    syncLabel('待同步');
+  } catch {
+    syncLabel(cloud && !same(keys(),cloud.items) ? '待同步' : '点击重试');
   } finally {
     busy=false;
-    $('syncControls').disabled=false;
     if (retrySync) { retrySync=false; syncFavorites(); }
   }
 }
-function favoritesChanged() {
-  saveState();
-  renderFavorites();
-  if (cloud) syncFavorites();
-}
 function setupSync() {
-  let cache;
-  try { cache = JSON.parse(localStorage.getItem(syncKey)); } catch {}
-  setCloud(cache);
-  $('syncOpen').onclick=()=>{
-    $('syncDialog').showModal();
-    if (cloud) syncFavorites();
-  };
-  $('syncDialog').addEventListener('close',()=>{
-    $('inviteBox').hidden=true;
-    $('inviteCode').textContent='';
-    $('pairCode').value='';
-  });
-  $('copyCode').onclick=async()=>{
-    try {
-      await navigator.clipboard.writeText($('inviteCode').textContent);
-      $('syncStatus').textContent='配对码已复制';
-    } catch { $('syncStatus').textContent='请选中配对码手动复制'; }
-  };
-  function refresh() { if (!document.hidden && cloud && !busy) syncFavorites(); }
+  try {
+    const cached=JSON.parse(localStorage.getItem(syncKey));
+    if (cached?.cloud && Array.isArray(cached.draft)) {
+      applyKeys(cached.draft);
+      cloud=cached.cloud;
+    }
+  } catch {}
+  $('syncOpen').onclick=syncFavorites;
+  function refresh() { if (!document.hidden && !busy) syncFavorites(); }
   document.addEventListener('visibilitychange',refresh);
   window.addEventListener('online',refresh);
   window.addEventListener('focus',refresh);
-  setInterval(refresh,20000);
-  refresh();
+  setInterval(refresh,30000);
+  syncFavorites();
 }

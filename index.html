@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
+  <title>北京地铁通勤时刻 · 22 / 6 / 1 / 5 / 10 / 14 号线</title>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <span style="font-size:22px;">🚇</span>
+        <h1>北京地铁通勤时刻</h1>
+      </div>
+      <div class="clock-pill">
+        <span class="clock-time" id="clockTime">--:--:--</span>
+        <span class="period-tag" id="periodTag">加载中</span>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <div class="line-tabs" id="lineTabs"></div>
+      <button class="loc-btn" id="locBtn" onclick="requestLocation()">📍 获取定位找最近站</button>
+    </div>
+
+    <div class="loc-banner" id="locBanner">
+      <span>点击「获取定位找最近站」自动从 6 条线 190+ 车站中匹配最近站点并估算步行耗时；也可直接点线路图选站（键盘 1~6 / 左右键快切线路）。</span>
+    </div>
+
+    <div class="fav-bar" id="favBar"></div>
+
+    <div class="card">
+      <div class="station-top">
+        <div class="station-title-wrap">
+          <div class="station-name-row">
+            <span class="station-name" id="stName">加载中...</span>
+            <span class="badge" id="stLineBadge">--</span>
+            <span class="badge" id="stModeBadge">--</span>
+            <span id="transferJumpWrap"></span>
+          </div>
+          <div class="station-sub" id="stSub">点击下方线路图可切换任意车站</div>
+        </div>
+        <button class="fav-btn" id="favToggleBtn" onclick="toggleFavorite()">☆ 收藏常坐站</button>
+      </div>
+      <div class="dir-grid" id="dirGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="track-header">
+        <h2>
+          <span>🚄 列车大概位置（实时动画）</span>
+          <span class="train-count-pill" id="trainCountPill">计算中</span>
+        </h2>
+        <div class="legend" id="trackLegend"></div>
+      </div>
+      <div class="track-scroll" id="trackScroll">
+        <div class="track-canvas" id="trackCanvas"></div>
+      </div>
+      <div class="train-info-bar" id="trainInfoBar">提示：点击轨道上的列车图标可查看该车方向与当前区间。</div>
+    </div>
+
+    <div class="card">
+      <div class="settings-grid">
+        <div class="setting-box">
+          <label>🚶 步行+进站耗时</label>
+          <div class="stepper">
+            <button onclick="adjustSetting('walkMin', -1)">-</button>
+            <span id="walkMinVal">8 分钟</span>
+            <button onclick="adjustSetting('walkMin', 1)">+</button>
+          </div>
+        </div>
+        <div class="setting-box">
+          <label>⏱️ 时刻偏移校准</label>
+          <div class="stepper">
+            <button onclick="adjustSetting('offsetMin', -1)">-</button>
+            <span id="offsetMinVal">0 分钟</span>
+            <button onclick="adjustSetting('offsetMin', 1)">+</button>
+          </div>
+        </div>
+        <div class="setting-box">
+          <label>📅 运行图模式</label>
+          <select class="select-input" id="modeSelect" onchange="changeMode(this.value)">
+            <option value="auto">自动（按今天星期）</option>
+            <option value="weekday">强制：工作日</option>
+            <option value="weekend">强制：双休日/节假日</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note" id="footerNote">
+      1 / 5 / 6 / 10 / 14 号线真实时刻表数据源自开源项目
+      <a href="https://github.com/BoyInTheSun/beijing-subway-routemap" target="_blank" rel="noopener">BoyInTheSun/beijing-subway-routemap</a>（CC-BY-SA-4.0）；
+      22号线基于 2026-12-26 开通运营参数推演。结果仅供日常通勤卡点参考，临时加开临客或延误请以站台屏 / 高德 / 亿通行为准。
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

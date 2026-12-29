@@ -1,0 +1,9 @@
+{
+  "name": "北京地铁通勤时刻助手",
+  "short_name": "地铁时刻",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "description": "北京地铁 22 / 6 / 1 / 5 / 10 / 14 号线定位找站、出门倒计时与列车实时位置推演动画"
+}

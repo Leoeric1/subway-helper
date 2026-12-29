@@ -35,18 +35,35 @@ const scene = (() => {
     </g>`;
   }
 
-  // 央视总部：两座斜塔、折转悬挑和连续斜交网格。
+  // 央视总部：西南侧视角，两座塔楼从宽脚向内倾斜，悬挑在前方转折。
   function cctv() {
-    const face='M-47 16L-13 6 43 31 26 104H3L19 45 -24 27 -6 104H-29Z';
-    return `<g stroke-linejoin="round">
-      <path d="M-47 16L-13 6 43 31 11 38Z" fill="var(--city0)"/>
-      <path d="M-25 22L23 40 17 54 -20 36Z" fill="var(--facet)" opacity=".85"/>
-      <path d="M23 41L43 31 26 104H3Z" fill="url(#facade)"/>
-      <path d="${face}" fill="url(#steelFace)"/>
-      <path d="M-47 16L-24 27 -6 104H-29Z M19 45L27 41 11 104H3Z" fill="var(--facet)" opacity=".45"/>
-      <path d="M-47 16L-13 6 43 31 20 36Z" fill="var(--shine)" opacity=".45"/>
-      <path d="${face}" fill="url(#diamond)" stroke="var(--shine)" stroke-width=".9"/>
-      <path d="M-47 16L20 36 43 31M20 36L3 104M-27 22L-7 102M27 42L11 104" fill="none" stroke="var(--shine)" stroke-width=".9"/>
+    const west = 'M-32 8L6 -2 5 23 -18 30 -33 104H-51Z';
+    const south = 'M6 -2L33 17 50 104H33L20 32 5 23Z';
+    const inner = 'M-18 30L-9 37 -21 104H-33Z M20 32L12 38 23 104H33Z';
+    return `<g id="cctv-hq" stroke-linejoin="round">
+      <defs>
+        <pattern id="cctvGlass" width="12" height="14" patternUnits="userSpaceOnUse">
+          <path d="M0 3.5h12M0 7h12M0 10.5h12M3 0v14M9 0v14" stroke="var(--shine)" stroke-width=".45" opacity=".46"/>
+          <path d="M0 0L12 14M12 0L0 14" stroke="var(--steel)" stroke-width=".9" opacity=".67"/>
+          <path d="M0 1L12 15M12 1L0 15" stroke="var(--shine)" stroke-width=".5" opacity=".66"/>
+          <path d="M3 7h2M9 10.5h1.5" stroke="var(--lit)" opacity=".65"/>
+        </pattern>
+        <pattern id="cctvWest" href="#cctvGlass" patternTransform="matrix(.94 -.26 -.2 1 6 -2)"/>
+        <pattern id="cctvSouth" href="#cctvGlass" patternTransform="matrix(.74 .43 .19 1 6 -2)"/>
+      </defs>
+      <path d="M-30 81H30V104H-30Z" fill="var(--facet)"/>
+      <path d="${inner}" fill="var(--steel)"/>
+      <path d="${inner}" fill="url(#cctvGlass)" opacity=".57"/>
+      <path d="M-18 30L5 23 20 32 12 38 2 34 -9 37Z" fill="#172e46"/>
+      <path d="M-18 30L5 23 2 34 -9 37Z" fill="var(--facet)" opacity=".57"/>
+      <path d="M-14 32L-3 29M10 29l6 4" stroke="var(--lit)" stroke-width=".9" stroke-dasharray="1 3"/>
+      <path d="${west}" fill="url(#facade)"/>
+      <path d="${south}" fill="var(--facet)"/>
+      <path d="${south}" fill="var(--steel)" opacity=".22"/>
+      <path d="${west}" fill="url(#cctvWest)"/>
+      <path d="${south}" fill="url(#cctvSouth)"/>
+      <path d="M-32 8L6 -2 33 17M6 -2L5 23M-33 104L-18 30 5 23 20 32 33 104" fill="none" stroke="var(--shine)" stroke-width=".9"/>
+      <path d="M-51 104L-32 8M33 17L50 104M-21 104L-9 37 2 34 12 38 23 104" fill="none" stroke="var(--steel)" stroke-width=".85"/>
     </g>`;
   }
 
@@ -117,9 +134,6 @@ const scene = (() => {
           <stop stop-color="var(--horizon)" stop-opacity="0"/><stop offset="1" stop-color="var(--horizon)" stop-opacity=".55"/>
         </linearGradient>
         <radialGradient id="halo"><stop stop-color="var(--sun)" stop-opacity=".55"/><stop offset="1" stop-color="var(--sun)" stop-opacity="0"/></radialGradient>
-        <pattern id="diamond" width="12" height="14" patternUnits="userSpaceOnUse" patternTransform="skewX(-9)">
-          <path d="M0 0L12 14M12 0L0 14" fill="none" stroke="var(--shine)" stroke-width=".85"/>
-        </pattern>
         <pattern id="office" width="21" height="24" patternUnits="userSpaceOnUse">
           <path d="M0 2h21M0 8h21M0 14h21M0 20h21" stroke="var(--shine)" stroke-width="2.1" stroke-dasharray="4 3" opacity=".38"/>
           <path d="M0 2h4M7 8h4M14 20h4M0 20h4" stroke="var(--lit)" stroke-width="1.8"/>

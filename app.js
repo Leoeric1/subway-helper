@@ -1,6 +1,6 @@
 // ==================== 全局状态与缓存 ====================
 const STORAGE_KEY = 'bj_subway_helper_v2';
-const STATION_GAP = 72;
+
 
 let LINES_INDEX = [];      // 来自 data/lines-index.json
 let LINE_MAP = {};         // id -> index meta
@@ -42,37 +42,77 @@ function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave)); } catch (e) {}
 }
 
-// ==================== 初始化与懒加载 ====================
-async function init() {
-  try {
-    const res = await fetch('./data/lines-index.json');
-    LINES_INDEX = await res.json();
-    LINES_INDEX.forEach(ln => { LINE_MAP[ln.id] = ln; });
-    if (!LINE_MAP[state.lineId]) state.lineId = LINES_INDEX[0].id;
 
-    renderLineTabs();
-    renderFavorites();
-    await loadLineData(state.lineId);
-    applyTheme();
-    renderTrackSkeleton();
-    scrollToSelectedStation();
-    renderAll();
+const $ = id => document.getElementById(id);
+const icon = id => `<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const root = document.documentElement;
+const night = matchMedia('(prefers-color-scheme: dark)');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const directions = ['up','down'];
+const current = () => LINE_MAP[state.lineId];
+const selected = () => state.stationIndex[state.lineId] || 0;
+const setText = (el, value) => { if (el.textContent !== value) el.textContent = value; };
 
-    setInterval(renderAll, 1000);
-    bindKeyboardShortcuts();
-  } catch (err) {
-    document.getElementById('stName').textContent = '数据加载失败';
-    document.getElementById('stSub').textContent = '请通过 HTTP/HTTPS 服务访问本页面（本地直接双击 file:// 会受浏览器跨域限制）。';
-    console.error(err);
+function setTheme(value) {
+  root.dataset.theme = value;
+  $('themeSelect').value = value;
+  const dark = value === 'auto' ? night.matches : value === 'dark';
+  root.classList.toggle('dark', dark);
+  $('themeBtn').title = dark ? '切换到浅色' : '切换到深色';
+  $('themeBtn').setAttribute('aria-label', $('themeBtn').title);
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#101a23' : '#f3f6f7';
+  try { localStorage.setItem('subway-theme', value); } catch {}
+}
+function toggleTheme() { setTheme(root.classList.contains('dark') ? 'light' : 'dark'); }
+setTheme(root.dataset.theme || 'auto');
+night.addEventListener('change', () => {
+  if (root.dataset.theme === 'auto') setTheme('auto');
+});
+
+async function getJSON(file) {
+  const res = await fetch('./data/' + file + '.json');
+  if (!res.ok) throw new Error(file + ': HTTP ' + res.status);
+  return res.json();
+}
+async function loadLineData(id) {
+  return LINE_DATA_CACHE[id] ||= await getJSON('line-' + id);
+}
+function notice(message, retry) {
+  $('notice').hidden = !message;
+  $('notice').textContent = message;
+  if (retry) {
+    const btn = document.createElement('button');
+    btn.textContent = '重试';
+    btn.onclick = retry;
+    $('notice').append(btn);
   }
 }
 
-async function loadLineData(lineId) {
-  if (LINE_DATA_CACHE[lineId]) return LINE_DATA_CACHE[lineId];
-  const res = await fetch(`./data/line-${lineId}.json`);
-  const data = await res.json();
-  LINE_DATA_CACHE[lineId] = data;
-  return data;
+async function init() {
+  try {
+    $('station').inert = true;
+    LINES_INDEX = await getJSON('lines-index');
+    LINES_INDEX.forEach(ln => {
+      LINE_MAP[ln.id] = ln;
+      if (!ln.stations[state.stationIndex[ln.id]]) state.stationIndex[ln.id] = 0;
+    });
+    if (!current()) state.lineId = LINES_INDEX[0].id;
+    state.favorites = state.favorites.filter(f => LINE_MAP[f.lineId]?.stations[f.index]);
+    await loadLineData(state.lineId);
+    renderLineTabs();
+    renderStation(true);
+    $('station').inert = false;
+    bindKeyboardShortcuts();
+    observeTrack();
+    setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) tick();
+    });
+  } catch (err) {
+    $('stName').textContent = '加载失败';
+    notice('无法加载车站数据，请检查网络。', () => location.reload());
+    console.error(err);
+  }
 }
 
 // ==================== 快捷键（1~6 / 左右键 / Tab） ====================
@@ -81,6 +121,8 @@ function bindKeyboardShortcuts() {
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
+    if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target === $('trackScroll') && e.key.startsWith('Arrow')) return;
     const idx = LINES_INDEX.findIndex(l => l.id === state.lineId);
     if (e.key >= '1' && e.key <= String(LINES_INDEX.length)) {
       e.preventDefault();
@@ -91,12 +133,13 @@ function bindKeyboardShortcuts() {
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
       switchLine(LINES_INDEX[(idx - 1 + LINES_INDEX.length) % LINES_INDEX.length].id);
-    } else if (e.key === 'Tab') {
+    } else if (e.key === 'Tab' && e.target === document.body) {
       e.preventDefault();
       const next = e.shiftKey
         ? (idx - 1 + LINES_INDEX.length) % LINES_INDEX.length
         : (idx + 1) % LINES_INDEX.length;
       switchLine(LINES_INDEX[next].id);
+
     }
   });
 }
@@ -123,14 +166,6 @@ function fmtClock(totalMin) {
   const hh = String(Math.floor(m / 60)).padStart(2, '0');
   const mm = String(m % 60).padStart(2, '0');
   return `${hh}:${mm}`;
-}
-
-function fmtCountdown(waitMin) {
-  const sec = Math.max(0, Math.round(waitMin * 60));
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  if (m === 0) return `${s}<small>秒</small>`;
-  return `${m}<small>分</small>${String(s).padStart(2, '0')}<small>秒</small>`;
 }
 
 // ==================== 统一引擎：精确时刻表 & 参数模型 ====================
@@ -203,6 +238,7 @@ function computeExactTrains(meta, data, now) {
           const toName = meta.stations[b[0]]?.name || '';
           const status = ratio < 0.15 ? `刚离 ${fromName}` : (ratio > 0.85 ? `即将抵达 ${toName}` : `${fromName} → ${toName}`);
           active.push({
+            id: dir + i,
             dir,
             posIdx,
             kind: isExpress ? 'express' : 'full',
@@ -314,10 +350,11 @@ function computeModelTrains(meta, data, now) {
   const shortMaxMin = shortIdx !== null ? data.cumMin[shortIdx] : null;
   const active = [];
 
-  const pushTrain = (dir, kind, posMin, termName) => {
+  const pushTrain = (dir, kind, posMin, termName, departure) => {
     const posIdx = posMinToIdx(data.cumMin, posMin);
     const nearIdx = Math.min(meta.stations.length - 1, Math.round(posIdx));
     active.push({
+      id: dir + kind + departure,
       dir,
       posIdx,
       kind,
@@ -327,16 +364,16 @@ function computeModelTrains(meta, data, now) {
 
   for (let dep = data.firstTrain; dep <= data.lastTrainFull; dep += hw.full) {
     const pDown = nowMin - dep;
-    if (pDown >= 0 && pDown <= maxMin) pushTrain('down', 'full', pDown, meta.stations[meta.stations.length - 1].name);
+    if (pDown >= 0 && pDown <= maxMin) pushTrain('down', 'full', pDown, meta.stations[meta.stations.length - 1].name, dep);
     const pUp = maxMin - (nowMin - dep);
-    if (nowMin - dep >= 0 && pUp >= 0) pushTrain('up', 'full', pUp, meta.stations[0].name);
+    if (nowMin - dep >= 0 && pUp >= 0) pushTrain('up', 'full', pUp, meta.stations[0].name, dep);
   }
   if (shortMaxMin !== null) {
     for (let dep = data.firstTrain + hw.short; dep <= data.lastTrainShort; dep += hw.full) {
       const pDown = nowMin - dep;
-      if (pDown >= 0 && pDown <= shortMaxMin) pushTrain('down', 'short', pDown, meta.stations[shortIdx].name);
+      if (pDown >= 0 && pDown <= shortMaxMin) pushTrain('down', 'short', pDown, meta.stations[shortIdx].name, dep);
       const pUp = shortMaxMin - (nowMin - dep);
-      if (nowMin - dep >= 0 && pUp >= 0) pushTrain('up', 'short', pUp, meta.stations[0].name);
+      if (nowMin - dep >= 0 && pUp >= 0) pushTrain('up', 'short', pUp, meta.stations[0].name, dep);
     }
   }
   return active;
@@ -371,123 +408,128 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function requestLocation() {
-  const btn = document.getElementById('locBtn');
-  const banner = document.getElementById('locBanner');
-  if (!navigator.geolocation) {
-    banner.innerHTML = '<span>当前浏览器不支持定位，请直接点击线路图选择车站。</span>';
-    return;
+// 先加载成功再提交选站，连续点击时只采用最后一次操作。
+let requestId = 0;
+function switchLine(id) { return jumpStation(id, state.stationIndex[id]); }
+async function jumpStation(id, idx, walk) {
+  const token = ++requestId;
+  const changed = id !== state.lineId;
+  notice(LINE_DATA_CACHE[id] ? '' : '正在加载' + LINE_MAP[id].name + '…');
+  try {
+    await loadLineData(id);
+  } catch (error) {
+    if (token === requestId) {
+      notice('加载失败，仍显示原车站。', () => jumpStation(id,idx,walk));
+      console.error(error);
+    }
+    return false;
   }
-  btn.textContent = '📍 定位中...';
-  navigator.geolocation.getCurrentPosition(
-    async pos => {
-      const gcj = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
-      const candidates = [];
-      LINES_INDEX.forEach(ln => {
-        ln.stations.forEach((st, idx) => {
-          const dist = haversineMeters(gcj.lat, gcj.lng, st.lat, st.lng);
-          candidates.push({ lineId: ln.id, shortName: ln.shortName, index: idx, name: st.name, dist });
-        });
+  if (token !== requestId) return false;
+  notice('');
+  state.lineId = id;
+  state.stationIndex[id] = idx;
+  if (typeof walk === 'number') state.walkMin = walk;
+  saveState();
+  renderStation(changed);
+  return true;
+}
+
+function requestLocation() {
+  const btn = $('locBtn'), banner = $('locBanner');
+  const label = btn.querySelector('span');
+  const fail = () => {
+    btn.disabled = false;
+    label.textContent = '定位最近站';
+    banner.hidden = false;
+    banner.textContent = '定位未授权或超时，可点站名手动选择。';
+  };
+  if (!navigator.geolocation) return fail();
+  btn.disabled = true;
+  label.textContent = '定位中…';
+  banner.hidden = true;
+  const token = ++requestId;
+  notice('');
+  navigator.geolocation.getCurrentPosition(async pos => {
+    btn.disabled = false;
+    label.textContent = '重新定位';
+    if (token !== requestId) return;
+    const gcj = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
+    const candidates = [];
+    LINES_INDEX.forEach(ln => {
+      ln.stations.forEach((st, idx) => {
+        const dist = haversineMeters(gcj.lat, gcj.lng, st.lat, st.lng);
+        candidates.push({ lineId: ln.id, shortName: ln.shortName, index: idx, name: st.name, dist });
       });
-      candidates.sort((a, b) => a.dist - b.dist);
-      const top3 = candidates.slice(0, 4);
-      const best = top3[0];
-      state.nearest = best;
-      state.nearbyList = top3;
-
-      const estWalk = Math.max(3, Math.min(40, Math.round((best.dist * 1.25) / 75 + 3)));
-      state.walkMin = estWalk;
-      state.lineId = best.lineId;
-      state.stationIndex[best.lineId] = best.index;
-      saveState();
-
-      btn.textContent = '📍 已定位 · 重新获取';
-      btn.classList.add('located');
-      const fmtD = d => d >= 1000 ? `${(d / 1000).toFixed(2)}km` : `${Math.round(d)}m`;
-      banner.innerHTML = `
-        <span>最近站点：<strong>${best.shortName} · ${best.name}站</strong>（直线约 ${fmtD(best.dist)}，已自动估算步行+进站约 <strong>${estWalk} 分钟</strong>）</span>
-        <div class="nearby-row">
-          <span>附近可选：</span>
-          ${top3.map(c => `<button class="chip-btn nearby" onclick="jumpStation('${c.lineId}', ${c.index}, ${Math.max(3, Math.min(40, Math.round((c.dist * 1.25) / 75 + 3)))})">${c.shortName}·${c.name} (${fmtD(c.dist)})</button>`).join('')}
-        </div>
-      `;
-
-      await loadLineData(state.lineId);
-      applyTheme();
-      renderTrackSkeleton();
-      scrollToSelectedStation();
-      renderAll();
-    },
-    () => {
-      btn.textContent = '📍 获取定位找最近站';
-      const tip = location.protocol === 'file:'
-        ? '本地 file:// 打开无法调用定位，请通过 HTTPS 网址（https://subway.leoeric.cc）访问以开启定位。'
-        : '定位未授权或超时，请允许浏览器定位权限，或直接点击下方线路图选站。';
-      banner.innerHTML = `<span style="color:#fcd34d;">⚠️ ${tip}</span>`;
-    },
-    { enableHighAccuracy: true, timeout: 8000 }
-  );
+    });
+    candidates.sort((a, b) => a.dist - b.dist);
+    const nearby = candidates.slice(0,4);
+    const best = nearby[0];
+    const walkTime = c => Math.max(3, Math.min(40, Math.round(c.dist * 1.25 / 75 + 3)));
+    state.nearest = best;
+    state.nearbyList = nearby;
+    const success = await jumpStation(best.lineId, best.index, walkTime(best));
+    if (!success) return;
+    banner.hidden = false;
+    banner.innerHTML = `<div class="row">附近车站 · 已估算步行与进站时间
+      <button aria-label="收起" onclick="this.parentElement.parentElement.hidden=true">${icon('close')}</button></div>
+      <div class="row choices">${nearby.map(c => stationButton(c.lineId,c.index,
+        c.dist > 1000 ? (c.dist/1000).toFixed(2)+' km' : Math.round(c.dist)+' m',walkTime(c))).join('')}</div>`;
+  }, () => {
+    if (token === requestId) fail();
+    else { btn.disabled = false; label.textContent = '定位最近站'; }
+  }, {enableHighAccuracy:true,timeout:8000});
 }
 
-// ==================== 交互控制 ====================
 function renderLineTabs() {
-  const wrap = document.getElementById('lineTabs');
-  wrap.innerHTML = LINES_INDEX.map(ln => `
-    <button class="line-tab ${ln.id === state.lineId ? 'active' : ''}" data-line="${ln.id}" onclick="switchLine('${ln.id}')">
-      <span class="dot" style="background:${ln.color}"></span>${ln.shortName}
-    </button>
-  `).join('');
+  $('lineTabs').innerHTML = LINES_INDEX.map((ln,i) => `
+    <button title="${ln.name} · 快捷键 ${i+1}" onclick="switchLine('${ln.id}')">
+      <i style="background:${ln.color}"></i>${ln.shortName}
+    </button>`).join('');
+}
+function stationButton(id,idx,extra='',walk) {
+  const ln = LINE_MAP[id];
+  return `<button class="stationChoice" onclick="jumpStation('${id}',${idx},${walk})">
+    <b style="--route:${ln.color}">${id}</b>${ln.stations[idx].name}
+    ${extra ? '<small>'+extra+'</small>' : ''}</button>`;
+}
+function openPicker() {
+  $('query').value = '';
+  searchStations();
+  $('picker').showModal();
+  $('query').focus();
+  $('results').scrollTop = 0;
+}
+$('results').addEventListener('click', e => {
+  if (e.target.closest('button')) $('picker').close();
+});
+function searchStations() {
+  const term = $('query').value.trim();
+  let html = !term && state.favorites.length ? '<h3>常坐站</h3>' + $('favBar').innerHTML : '';
+  for (const ln of term ? LINES_INDEX : [current()]) {
+    const matches = ln.stations.map((s,i) => s.name.includes(term)
+      ? stationButton(ln.id,i,s.note) : '').join('');
+    if (matches) html += '<h3>'+ln.name+'</h3>'+matches;
+  }
+  $('results').innerHTML = html || '<p>没找到车站，请换个关键词。</p>';
 }
 
-function applyTheme() {
-  const meta = LINE_MAP[state.lineId];
-  document.documentElement.style.setProperty('--active', meta.color);
-  document.documentElement.style.setProperty('--active-soft', meta.color + '33');
-  document.querySelectorAll('.line-tab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.line === state.lineId);
-  });
+function openSettings() {
+  renderSettings();
+  $('settings').showModal();
 }
-
-async function switchLine(lineId) {
-  state.lineId = lineId;
-  saveState();
-  applyTheme();
-  await loadLineData(lineId);
-  renderTrackSkeleton();
-  scrollToSelectedStation();
-  renderAll();
-}
-
-async function jumpStation(lineId, idx, optionalWalkMin) {
-  state.lineId = lineId;
-  state.stationIndex[lineId] = idx;
-  if (typeof optionalWalkMin === 'number') state.walkMin = optionalWalkMin;
-  saveState();
-  applyTheme();
-  await loadLineData(lineId);
-  renderTrackSkeleton();
-  scrollToSelectedStation();
-  renderAll();
-}
-
-function selectStation(idx) {
-  state.stationIndex[state.lineId] = idx;
-  saveState();
-  renderTrackSkeleton();
-  renderAll();
-}
-
 function adjustSetting(key, delta) {
   if (key === 'walkMin') state.walkMin = Math.max(1, Math.min(45, state.walkMin + delta));
   if (key === 'offsetMin') state.offsetMin = Math.max(-10, Math.min(10, state.offsetMin + delta));
   saveState();
-  renderAll();
+  renderSettings();
+  tick();
 }
 
 function changeMode(val) {
   state.dayMode = val;
   saveState();
-  renderAll();
+  renderSettings();
+  tick();
 }
 
 function toggleFavorite() {
@@ -498,204 +540,307 @@ function toggleFavorite() {
   else state.favorites.push({ lineId: meta.id, index: idx, name: meta.stations[idx].name });
   saveState();
   renderFavorites();
-  renderAll();
 }
 
+
+function renderSettings() {
+  const offset = (state.offsetMin > 0 ? '+' : '') + state.offsetMin;
+  $('walkMinVal').textContent = state.walkMin + ' 分钟';
+  $('offsetMinVal').textContent = offset + ' 分钟';
+  $('modeSelect').value = state.dayMode;
+  $('walkSummary').textContent = '进站 ' + state.walkMin + ' 分钟' + (state.offsetMin ? ' · 校时 ' + offset : '');
+}
 function renderFavorites() {
-  const bar = document.getElementById('favBar');
-  if (!state.favorites.length) {
-    bar.innerHTML = '<span>常坐快捷：暂无（点右侧「收藏常坐站」添加）</span>';
+  const saved = state.favorites.some(f => f.lineId === state.lineId && f.index === selected());
+  const btn = $('favToggleBtn');
+  btn.setAttribute('aria-pressed', saved);
+  btn.title = saved ? '取消收藏' : '收藏本站';
+  btn.setAttribute('aria-label', btn.title);
+  $('favBar').innerHTML = state.favorites.map(f => stationButton(f.lineId,f.index)).join('') || '点站名旁的星标添加常坐站';
+}
+
+function renderStation(rebuild) {
+  const meta = current(), station = meta.stations[selected()];
+  root.style.setProperty('--line',meta.color);
+  LINES_INDEX.forEach((ln,i) => $('lineTabs').children[i].setAttribute('aria-pressed',ln === meta));
+  $('stName').textContent = station.name;
+  $('stLineBadge').textContent = meta.name;
+  $('stModeBadge').textContent = meta.mode === 'exact' ? '时刻表' : '参数推算';
+  const transfers = [], covered = new Set([meta.id]);
+  for (const ln of LINES_INDEX) {
+    if (ln === meta) continue;
+    const idx = ln.stations.findIndex(s => s.name === station.name);
+    if (idx !== -1) covered.add(ln.id);
+    if (idx !== -1) transfers.push(`<button onclick="jumpStation('${ln.id}',${idx})">
+      ${icon('swap')}换乘${ln.shortName}</button>`);
+  }
+  $('transferJumpWrap').innerHTML = transfers.join('');
+  const other = station.transfer.split('/').filter(Boolean)
+    .map(name => /^\d+$/.test(name) ? name+'号线' : name)
+    .filter(name => !covered.has(name.replace(/号线.*$/, '')));
+  const transferText = other.length ? '可换乘 ' + other.join(' / ') : '';
+  $('stSub').textContent = [station.note,transferText].filter(Boolean).join(' · ');
+  renderSettings();
+  renderFavorites();
+  if (rebuild) {
+    stopDemo();
+    renderTrack();
+    renderDirections();
+  }
+  markStation();
+  centerStation(!rebuild);
+  tick();
+}
+
+function direction(dir) {
+  const meta = current();
+  const right = (dir === 'down') !== meta.isLoop;
+  const name = meta.isLoop ? (right ? '内环' : '外环') : meta.stations[right ? meta.stations.length-1 : 0].name;
+  return {name, right, arrow:icon(right ? 'right' : 'left')};
+}
+function renderDirections() {
+  $('dirGrid').innerHTML = directions.map(dir => {
+    const {name,arrow} = direction(dir);
+    return `<article class="sheet ${dir}" id="${dir}">
+      <div class="dirHead row">
+        <h2 title="${current()[dir+'Name']}">${arrow}${current().isLoop ? name + (dir==='up'?' · 顺时针':' · 逆时针') : '往 '+name}</h2>
+        <span class="terminus"></span>
+      </div>
+      <div class="arrival row">
+        <div class="countdown"><b></b><small>分</small><b></b><small>秒</small></div>
+        <div class="scheduled">预计到站 <strong></strong></div>
+      </div>
+      <p class="advice"></p>
+      <div class="later row"></div>
+    </article>`;
+  }).join('');
+}
+function renderArrival(dir, list) {
+  const card = $(dir), first = list[0];
+  const advice = card.querySelector('.advice');
+  card.classList.toggle('empty',!first);
+  if (!first) {
+    const st = current().stations[selected()];
+    const terminal = !current().isLoop && selected() === (dir==='up'?0:current().stations.length-1);
+    advice.className = 'advice';
+    setText(advice,st.note === '暂缓开通' ? '本站暂缓开通' : terminal ? '本站为该方向终点站' : '暂无后续班次');
     return;
   }
-  bar.innerHTML = '<span>常坐快捷：</span>' + state.favorites.map(f => {
-    const sn = LINE_MAP[f.lineId]?.shortName || `${f.lineId}号线`;
-    return `<button class="chip-btn" onclick="jumpStation('${f.lineId}', ${f.index})">${sn}·${f.name}</button>`;
-  }).join('');
-}
-
-function showTrainInfo(text) {
-  document.getElementById('trainInfoBar').innerHTML = `🚄 <strong>${text}</strong>`;
-}
-
-// ==================== 轨道与主看板渲染 ====================
-function renderTrackSkeleton() {
-  const meta = LINE_MAP[state.lineId];
-  const selIdx = state.stationIndex[state.lineId] || 0;
-  const canvas = document.getElementById('trackCanvas');
-  const totalWidth = Math.max(700, (meta.stations.length - 1) * STATION_GAP + 96);
-  canvas.style.width = totalWidth + 'px';
-
-  const upLabel = meta.isLoop ? '内环(顺时针)' : `上行(${meta.stations[0].name}向)`;
-  const dnLabel = meta.isLoop ? '外环(逆时针)' : `下行(${meta.stations[meta.stations.length - 1].name}向)`;
-  const extraLegend = meta.id === '22'
-    ? '<span class="legend-item"><i class="legend-pill" style="background:#fbbf24"></i>小交路(潞源东)</span>'
-    : (meta.id === '6' ? '<span class="legend-item"><i class="legend-pill" style="background:#a78bfa"></i>大站快车</span>' : '');
-
-  document.getElementById('trackLegend').innerHTML = `
-    <span class="legend-item"><i class="legend-pill" style="background:#38bdf8"></i>${upLabel}</span>
-    <span class="legend-item"><i class="legend-pill" style="background:#f472b6"></i>${dnLabel}</span>
-    ${extraLegend}
-  `;
-
-  let html = `
-    <div class="rail-track-up"></div>
-    <div class="rail-bg"></div>
-    <div class="rail-track-down"></div>
-  `;
-
-  meta.stations.forEach((st, i) => {
-    const left = 48 + i * STATION_GAP;
-    const isSel = i === selIdx;
-    const isNearest = state.nearest && state.nearest.lineId === meta.id && state.nearest.index === i;
-    const cls = ['station-node', st.transfer ? 'transfer' : '', isSel ? 'selected' : '', isNearest ? 'nearest' : ''].join(' ');
-    html += `
-      <div class="${cls}" style="left:${left}px" onclick="selectStation(${i})" title="${st.name}${st.transfer ? ' · 换乘' + st.transfer : ''}">
-        <div class="station-dot"></div>
-        <div class="station-label">${st.name}</div>
-      </div>
-    `;
-  });
-
-  html += `<div id="trainsLayer"></div>`;
-  canvas.innerHTML = html;
-}
-
-function scrollToSelectedStation() {
-  const scroll = document.getElementById('trackScroll');
-  const selIdx = state.stationIndex[state.lineId] || 0;
-  const targetX = 48 + selIdx * STATION_GAP - scroll.clientWidth / 2;
-  scroll.scrollTo({ left: Math.max(0, targetX), behavior: 'smooth' });
-}
-
-function renderAll() {
-  const now = new Date();
-  document.getElementById('clockTime').textContent = now.toTimeString().slice(0, 8);
-  const dt = getDayType(now);
-  document.getElementById('periodTag').textContent = dt.label;
-
-  document.getElementById('walkMinVal').textContent = `${state.walkMin} 分钟`;
-  document.getElementById('offsetMinVal').textContent = `${state.offsetMin >= 0 ? '+' : ''}${state.offsetMin} 分钟`;
-  document.getElementById('modeSelect').value = state.dayMode;
-
-  const meta = LINE_MAP[state.lineId];
-  const data = LINE_DATA_CACHE[state.lineId];
-  if (!meta || !data) return;
-
-  const stIdx = Math.min(meta.stations.length - 1, state.stationIndex[state.lineId] || 0);
-  const st = meta.stations[stIdx];
-
-  // Station hero
-  document.getElementById('stName').textContent = `${st.name}站`;
-  document.getElementById('stLineBadge').textContent = meta.name;
-
-  const modeBadge = document.getElementById('stModeBadge');
-  if (data.mode === 'exact') {
-    modeBadge.textContent = '真实时刻表';
-    modeBadge.className = 'badge mode-exact';
+  const seconds = Math.max(0,Math.round(first.wait*60));
+  const nums = card.querySelectorAll('.countdown b');
+  setText(nums[0],String(Math.floor(seconds/60)));
+  setText(nums[1],String(seconds%60).padStart(2,'0'));
+  setText(card.querySelector('.scheduled strong'),fmtClock(first.arrMin));
+  setText(card.querySelector('.terminus'),[first.tag,first.terminal && '终点 '+first.terminal].filter(Boolean).join(' · '));
+  const margin = first.wait-state.walkMin;
+  let tone, tip;
+  if (margin >= 3) {
+    tone = 'go';
+    tip = '从容出门 · '+Math.floor(margin)+' 分钟后出发';
+  } else if (margin >= 0) {
+    tone = 'hurry';
+    tip = '现在出发 · 余量约 '+Math.round(margin)+' 分钟';
   } else {
-    modeBadge.textContent = '运营参数推演';
-    modeBadge.className = 'badge mode-model';
+    tone = 'miss';
+    const next = list.find(x => x.wait >= state.walkMin);
+    const left = next && Math.floor(next.wait-state.walkMin);
+    tip = next ? '改乘 '+fmtClock(next.arrMin)+' · '+ (left ? left+' 分钟后出发' : '现在出发')
+      : '这班赶不上 · 进站需 '+state.walkMin+' 分钟';
   }
-
-  // 同名站一键跨线换乘按钮（在已支持的 6 条线内）
-  const sameStationLines = LINES_INDEX
-    .filter(ln => ln.id !== meta.id)
-    .map(ln => ({ ln, idx: ln.stations.findIndex(s => s.name === st.name) }))
-    .filter(x => x.idx >= 0);
-
-  const tWrap = document.getElementById('transferJumpWrap');
-  tWrap.innerHTML = sameStationLines.map(x =>
-    `<button class="transfer-jump" onclick="jumpStation('${x.ln.id}', ${x.idx})">⇄ 换乘${x.ln.shortName}</button>`
-  ).join(' ');
-
-  const subParts = [];
-  if (st.transfer) subParts.push(`换乘：${st.transfer}`);
-  if (st.note) subParts.push(`提示：${st.note}`);
-  subParts.push(`步行+进站按 ${state.walkMin} 分钟计`);
-  document.getElementById('stSub').textContent = subParts.join(' · ');
-
-  const isFav = state.favorites.some(f => f.lineId === meta.id && f.index === stIdx);
-  const favBtn = document.getElementById('favToggleBtn');
-  favBtn.textContent = isFav ? '★ 已收藏常坐站' : '☆ 收藏常坐站';
-  favBtn.classList.toggle('saved', isFav);
-
-  // Direction cards
-  const dirs = [
-    { key: 'up', title: meta.upName, arrow: meta.isLoop ? '↻' : '←' },
-    { key: 'down', title: meta.downName, arrow: meta.isLoop ? '↺' : '→' }
-  ];
-
-  document.getElementById('dirGrid').innerHTML = dirs.map(d => {
-    const list = data.mode === 'exact'
-      ? computeExactNext(meta, data, stIdx, d.key, now)
-      : computeModelNext(meta, data, stIdx, d.key, now);
-
-    if (!list.length) {
-      return `
-        <div class="dir-card">
-          <div class="dir-head"><strong>${d.arrow} ${d.title}</strong></div>
-          <div class="leave-tip closed">当前为终点站、暂缓开通或已过末班车</div>
-        </div>
-      `;
-    }
-    const first = list[0];
-    const margin = first.wait - state.walkMin;
-    let tipCls = 'go', tipText = '';
-    if (margin >= 3) {
-      tipCls = 'go';
-      tipText = `🟢 从容出门：${Math.floor(margin)} 分钟后再出发也来得及`;
-    } else if (margin >= 0) {
-      tipCls = 'hurry';
-      tipText = `🟡 抓紧出发：现在就得走（余量约 ${Math.round(margin)} 分钟）`;
-    } else {
-      tipCls = 'miss';
-      const nextGood = list.find(x => x.wait >= state.walkMin);
-      tipText = nextGood
-        ? `🔴 这班来不及 · 赶下班（${Math.max(0, Math.floor(nextGood.wait - state.walkMin))} 分钟后出门）`
-        : `🔴 这班来不及（距进站不足 ${state.walkMin} 分钟）`;
-    }
-
-    const headTag = [first.tag, first.terminal ? `终点 ${first.terminal}` : ''].filter(Boolean).join(' · ');
-    const chips = list.slice(1).map(item =>
-      `<span class="next-chip">下班 ${fmtClock(item.arrMin)}（约${Math.round(item.wait)}分）${item.tag ? `<em>${item.tag}</em>` : ''}</span>`
-    ).join('');
-
-    return `
-      <div class="dir-card">
-        <div class="dir-head">
-          <strong>${d.arrow} ${d.title}</strong>
-          <span>${headTag}</span>
-        </div>
-        <div class="eta-main">
-          <div class="eta-big">${fmtCountdown(first.wait)}</div>
-          <div class="eta-clock">
-            预计进站
-            <span>${fmtClock(first.arrMin)}</span>
-          </div>
-        </div>
-        <div class="leave-tip ${tipCls}">${tipText}</div>
-        <div class="next-list">${chips || '<span class="next-chip">今日即将收车</span>'}</div>
-      </div>
-    `;
-  }).join('');
-
-  // Trains animation
-  const trains = data.mode === 'exact'
-    ? computeExactTrains(meta, data, now)
-    : computeModelTrains(meta, data, now);
-
-  document.getElementById('trainCountPill').textContent = `当前在途 ${trains.length} 列`;
-  const layer = document.getElementById('trainsLayer');
-  if (layer) {
-    layer.innerHTML = trains.map(tr => {
-      const px = 48 + tr.posIdx * STATION_GAP;
-      const arrow = tr.dir === 'up' ? '◀' : '▶';
-      const cls = ['train-marker', tr.dir, tr.kind === 'short' ? 'short' : '', tr.kind === 'express' ? 'express' : ''].join(' ');
-      const tag = tr.kind === 'short' ? '小' : (tr.kind === 'express' ? '快' : '');
-      const safeDesc = tr.desc.replace(/'/g, '');
-      return `<div class="${cls}" style="left:${px.toFixed(1)}px" title="${safeDesc}" onclick="showTrainInfo('${safeDesc}')">${arrow}${tag}</div>`;
-    }).join('');
+  if (!advice.classList.contains(tone)) advice.className = 'advice '+tone;
+  setText(advice,tip);
+  const later = card.querySelector('.later');
+  const html = list.length > 1 ? '后续' + list.slice(1).map(x =>
+    `<span title="终点 ${x.terminal}"><b>${fmtClock(x.arrMin)}</b> ${x.tag} · ${Math.round(x.wait)}分</span>`).join('') : '今日最后一班';
+  if (later.dataset.value !== html) {
+    later.innerHTML = html;
+    later.dataset.value = html;
   }
+}
+// 轨道：只更新位置和文字，不重建车站、列车及换乘控件。
+let gap, start, viewport, demoTimer, demoStart, inspected;
+const cars = new Map();
+const xAt = index => start + index*gap;
+const motion = () => reduced.matches ? 'instant' : 'smooth';
+function centerStation(animate=false) {
+  $('trackScroll').scrollTo({left:xAt(selected())-viewport/2,behavior:animate?motion():'instant'});
+}
+function pan(step) {
+  $('trackScroll').scrollBy({left:step*gap,behavior:motion()});
+}
+function observeTrack() {
+  const frame = $('trackScroll');
+  new ResizeObserver(() => {
+    if (frame.clientWidth && viewport !== frame.clientWidth) {
+      renderTrack();
+      markStation();
+      centerStation();
+      tick();
+    }
+  }).observe(frame);
+  let drag;
+  frame.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button === 0) drag = [e.clientX, frame.scrollLeft];
+  });
+  frame.addEventListener('pointermove', e => {
+    if (!drag || !(e.buttons & 1)) return;
+    const dx = drag[0]-e.clientX;
+    if (Math.abs(dx)>5) frame.setPointerCapture(e.pointerId);
+    if (frame.hasPointerCapture(e.pointerId)) frame.scrollLeft = drag[1]+dx;
+  });
+  frame.addEventListener('pointerup', () => drag = null);
+}
+
+function renderTrack() {
+  const meta = current(), canvas = $('trackCanvas');
+  viewport = $('trackScroll').clientWidth;
+  gap = viewport < 540 ? 128 : 164;
+  const stops = [...meta.stations];
+  // 环线在两端补上相邻站，首末站之间也能看到列车。
+  if (meta.isLoop) {
+    stops.unshift(meta.stations.at(-1));
+    stops.push(meta.stations[0]);
+  }
+  const pad = Math.round(viewport/2);
+  start = pad + (meta.isLoop ? gap : 0);
+  const width = pad*2 + (stops.length-1)*gap;
+  canvas.style.width = width+'px';
+  cars.clear();
+  canvas.innerHTML = scene.landscape(width) + scene.bridge(width,gap,pad,stops.length) +
+    stops.map((st,i) => {
+      const idx = meta.stations.indexOf(st);
+      return `<button class="stop" data-index="${idx}" style="left:${pad+i*gap}px"
+        onclick="jumpStation('${meta.id}',${idx})" title="${st.name}${st.transfer?' · 换乘'+st.transfer:''}">
+        <span>${st.name}</span><i class="${st.transfer?'interchange':''}"></i></button>`;
+    }).join('') + '<div id="trainsLayer"></div>';
+  $('trackLegend').innerHTML = directions.map(dir => {
+    const {arrow,name} = direction(dir);
+    return `<span class="${dir}">${arrow}${name}</span>`;
+  }).join('') + (meta.id === '22' ? '<span><b>小</b>小交路</span>' : meta.id === '6' ? '<span><b>快</b>快车</span>' : '');
+}
+
+function markStation() {
+  for (const btn of $('trackCanvas').querySelectorAll('.stop')) {
+    const idx = +btn.dataset.index;
+    btn.setAttribute('aria-pressed',idx === selected());
+    btn.classList.toggle('nearest',state.nearest?.lineId === state.lineId && state.nearest.index === idx);
+  }
+}
+function inspect(id) {
+  inspected = id;
+  $('trainInfoBar').hidden = !id;
+  if (id) {
+    $('trainInfoBar').innerHTML = '<span></span><button aria-label="关闭" onclick="inspect(null)">'+icon('close')+'</button>';
+    $('trainInfoBar').firstElementChild.textContent = cars.get(id).title;
+  }
+}
+function placeCar(tr,id,pos) {
+  let el = cars.get(id);
+  if (!el) {
+    el = document.createElement('button');
+    el.className = 'car '+tr.dir+(direction(tr.dir).right?'':' reverse');
+    el.innerHTML = scene.carriage + (tr.kind==='full'?'':'<b>'+(tr.kind==='short'?'小':'快')+'</b>');
+    el.onclick = () => inspect(inspected===el.id ? null : el.id);
+    $('trainsLayer').append(el);
+    cars.set(id,el);
+  }
+  el.id = id;
+  el.position = pos;
+  el.style.setProperty('--length',tr.scale.toFixed(2));
+  if (el.title !== tr.desc) {
+    el.title = tr.desc;
+    el.setAttribute('aria-label',tr.desc);
+    if (inspected === id) setText($('trainInfoBar').firstElementChild,tr.desc);
+  }
+  el.style.transform = 'translateX('+xAt(pos).toFixed(2)+'px)';
+}
+
+function renderTrains(now) {
+  const meta = current(), data = LINE_DATA_CACHE[state.lineId];
+  const trains = data.mode === 'exact' ? computeExactTrains(meta,data,now) : computeModelTrains(meta,data,now);
+  // 密集班次只收短车身，不移动代表车次位置的中心点。
+  for (const dir of directions) {
+    const row = trains.filter(tr => tr.dir === dir).sort((a,b) => a.posIdx-b.posIdx);
+    row.forEach((tr,i) => {
+      const before = row[i-1]?.posIdx ?? -Infinity;
+      const after = row[i+1]?.posIdx ?? Infinity;
+      const spacing = Math.min(tr.posIdx-before, after-tr.posIdx)*gap;
+      tr.scale = Math.max(.48, Math.min(1,(spacing-6)/(viewport<=710 ? 78 : 92)));
+    });
+  }
+  const n = meta.stations.length, active = new Set();
+  const show = (tr,id,pos) => {
+    active.add(id);
+    placeCar(tr,id,pos);
+  };
+  for (const tr of trains) {
+    // 跨首尾用不同节点承接，避免 CSS 在整条线路上反向插值。
+    const last = cars.get(tr.id);
+    if (last && Math.abs(last.position-tr.posIdx)>n/2) {
+      const wrap = cars.get(tr.id+'-wrap');
+      if (wrap) {
+        cars.set(tr.id,wrap);
+        cars.set(tr.id+'-wrap',last);
+      }
+    }
+    show(tr,tr.id,tr.posIdx);
+    if (meta.isLoop && (tr.posIdx >= n-1.5 || tr.posIdx < 0.5)) {
+      show(tr,tr.id+'-wrap',tr.posIdx < 0.5 ? tr.posIdx+n : tr.posIdx-n);
+    }
+  }
+  for (const [id,el] of cars) {
+    if (!active.has(id)) { el.remove(); cars.delete(id); }
+  }
+  if (!cars.has(inspected) && inspected) inspect(null);
+  const label = demoTimer ? '演示 '+now.toTimeString().slice(0,5)+' · 30×'
+    : trains.length ? '推算在途 '+trains.length+' 列' : '暂无在途列车';
+  setText($('trainCountPill'),label);
+}
+
+function beijingNow() {
+  const now = new Date();
+  return new Date(now.getTime() + (480 + now.getTimezoneOffset()) * 60000);
+}
+function tick() {
+  if (document.hidden) return;
+  const now = beijingNow(), meta = current(), data = LINE_DATA_CACHE[state.lineId];
+  setText($('clockTime'),now.toTimeString().slice(0,8));
+  setText($('periodTag'),getDayType(now).label);
+  if (!data || !$('up')) return;
+  const next = data.mode === 'exact' ? computeExactNext : computeModelNext;
+  for (const dir of directions) renderArrival(dir,next(meta,data,selected(),dir,now));
+  if (!demoTimer) renderTrains(now);
+}
+
+function stopDemo() {
+  clearInterval(demoTimer);
+  demoTimer = null;
+  inspect(null);
+  $('map').classList.remove('playing');
+  $('demo').innerHTML = icon('play')+'动画演示';
+  for (const el of cars.values()) el.remove();
+  cars.clear();
+}
+function toggleDemo() {
+  if (demoTimer) {
+    stopDemo();
+    tick();
+    return;
+  }
+  if (!current()) return;
+  stopDemo();
+  $('map').classList.add('playing');
+  $('demo').innerHTML = icon('stop')+'结束演示';
+  const base = beijingNow();
+  base.setHours(8,0,0,0);
+  demoStart = performance.now();
+  demoTimer = setInterval(() => {
+    if (document.hidden) return;
+    const elapsed = performance.now()-demoStart;
+    if (elapsed >= 120000) return toggleDemo();
+    renderTrains(new Date(base.getTime()+elapsed*30));
+  },250);
+  renderTrains(base);
 }
 
 init();

@@ -1,105 +1,122 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#0f172a" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./style.css" />
-  <title>北京地铁通勤时刻 · 22 / 6 / 1 / 5 / 10 / 14 号线</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f3f6f7">
+  <link rel="manifest" href="./manifest.json">
+  <title>北京地铁通勤时刻</title>
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem('subway-theme') || 'auto'; } catch {}
+  </script>
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <div class="app">
-    <div class="header">
-      <div class="brand">
-        <span style="font-size:22px;">🚇</span>
-        <h1>北京地铁通勤时刻</h1>
-      </div>
-      <div class="clock-pill">
-        <span class="clock-time" id="clockTime">--:--:--</span>
-        <span class="period-tag" id="periodTag">加载中</span>
-      </div>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-train" viewBox="0 0 24 24"><path d="M5 16V6Q5 3 9 3H15Q19 3 19 6V16Q19 19 16 19H8Q5 19 5 16ZM5 12H19M5 7H19M8 19L6 22M16 19L18 22M9 15.5h.1M15 15.5h.1"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></symbol>
+  <symbol id="i-gps" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v4M12 18v4M2 12h4M18 12h4M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3L7 14.6l-5-4.9 6.9-1Z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24"><path d="M16 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M5 12l2-4 5-1 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 4-4 3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M5 5h14v14H5Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0ZM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></symbol>
+</defs></svg>
+<header>
+  <div class="wrap row">
+    <h1><span class="logo"><svg aria-hidden="true" class="icon"><use href="#i-train"/></svg></span>北京地铁<span class="subtitle">通勤时刻</span></h1>
+    <span id="periodTag"></span><time id="clockTime" title="北京时间">--:--:--</time>
+    <button id="themeBtn" onclick="toggleTheme()"><svg aria-hidden="true" class="icon"><use href="#i-sun"/></svg><svg aria-hidden="true" class="icon"><use href="#i-moon"/></svg></button>
+    <button aria-label="通勤设置" title="通勤设置" onclick="openSettings()"><svg aria-hidden="true" class="icon"><use href="#i-sliders"/></svg></button>
+  </div>
+</header>
+<main class="wrap">
+  <nav id="lineTabs" aria-label="切换线路"></nav>
+  <div id="notice" role="status" hidden></div>
+  <div id="locBanner" role="status" hidden></div>
+  <section aria-label="当前车站" id="station">
+    <div class="row name">
+      <button onclick="openPicker()" title="搜索或切换车站"><span id="stName">加载中</span><svg aria-hidden="true" class="icon"><use href="#i-down"/></svg></button>
+      <button id="favToggleBtn" onclick="toggleFavorite()" aria-label="收藏本站"><svg aria-hidden="true" class="icon"><use href="#i-star"/></svg></button>
     </div>
-
-    <div class="top-controls">
-      <div class="line-tabs" id="lineTabs"></div>
-      <button class="loc-btn" id="locBtn" onclick="requestLocation()">📍 获取定位找最近站</button>
+    <div class="row actions">
+      <button onclick="openSettings()" id="walk"><svg aria-hidden="true" class="icon"><use href="#i-walk"/></svg><span id="walkSummary"></span></button>
+      <button id="locBtn" title="定位最近站" onclick="requestLocation()"><svg aria-hidden="true" class="icon"><use href="#i-gps"/></svg><span>定位最近站</span></button>
     </div>
-
-    <div class="loc-banner" id="locBanner">
-      <span>点击「获取定位找最近站」自动从 6 条线 190+ 车站中匹配最近站点并估算步行耗时；也可直接点线路图选站（键盘 1~6 / 左右键快切线路）。</span>
+    <div class="row meta">
+      <span id="stLineBadge"></span><span id="stModeBadge"></span>
+      <span id="transferJumpWrap"></span><span id="stSub"></span>
     </div>
-
-    <div class="fav-bar" id="favBar"></div>
-
-    <div class="card">
-      <div class="station-top">
-        <div class="station-title-wrap">
-          <div class="station-name-row">
-            <span class="station-name" id="stName">加载中...</span>
-            <span class="badge" id="stLineBadge">--</span>
-            <span class="badge" id="stModeBadge">--</span>
-            <span id="transferJumpWrap"></span>
-          </div>
-          <div class="station-sub" id="stSub">点击下方线路图可切换任意车站</div>
-        </div>
-        <button class="fav-btn" id="favToggleBtn" onclick="toggleFavorite()">☆ 收藏常坐站</button>
-      </div>
-      <div class="dir-grid" id="dirGrid"></div>
+  </section>
+  <div id="dirGrid"></div>
+  <section class="sheet" id="map" aria-label="列车位置推演">
+    <div class="mapHead row">
+      <h2><svg aria-hidden="true" class="icon"><use href="#i-map"/></svg>列车位置</h2><span id="trainCountPill"></span>
+      <button id="demo" onclick="toggleDemo()"><svg aria-hidden="true" class="icon"><use href="#i-play"/></svg>动画演示</button>
     </div>
-
-    <div class="card">
-      <div class="track-header">
-        <h2>
-          <span>🚄 列车大概位置（实时动画）</span>
-          <span class="train-count-pill" id="trainCountPill">计算中</span>
-        </h2>
-        <div class="legend" id="trackLegend"></div>
-      </div>
-      <div class="track-scroll" id="trackScroll">
-        <div class="track-canvas" id="trackCanvas"></div>
-      </div>
-      <div class="train-info-bar" id="trainInfoBar">提示：点击轨道上的列车图标可查看该车方向与当前区间。</div>
+    <div id="trackScroll" tabindex="0" aria-label="左右滑动浏览车站，点击列车查看区间">
+      <div id="trackCanvas"></div>
     </div>
-
-    <div class="card">
-      <div class="settings-grid">
-        <div class="setting-box">
-          <label>🚶 步行+进站耗时</label>
-          <div class="stepper">
-            <button onclick="adjustSetting('walkMin', -1)">-</button>
-            <span id="walkMinVal">8 分钟</span>
-            <button onclick="adjustSetting('walkMin', 1)">+</button>
-          </div>
-        </div>
-        <div class="setting-box">
-          <label>⏱️ 时刻偏移校准</label>
-          <div class="stepper">
-            <button onclick="adjustSetting('offsetMin', -1)">-</button>
-            <span id="offsetMinVal">0 分钟</span>
-            <button onclick="adjustSetting('offsetMin', 1)">+</button>
-          </div>
-        </div>
-        <div class="setting-box">
-          <label>📅 运行图模式</label>
-          <select class="select-input" id="modeSelect" onchange="changeMode(this.value)">
-            <option value="auto">自动（按今天星期）</option>
-            <option value="weekday">强制：工作日</option>
-            <option value="weekend">强制：双休日/节假日</option>
-          </select>
-        </div>
-      </div>
+    <div class="mapFoot row">
+      <div id="trackLegend" class="row"></div>
+      <button aria-label="向左浏览" onclick="pan(-1)"><svg aria-hidden="true" class="icon"><use href="#i-back"/></svg></button>
+      <button onclick="centerStation(true)"><svg aria-hidden="true" class="icon"><use href="#i-pin"/></svg>回本站</button>
+      <button aria-label="向右浏览" onclick="pan(1)"><svg aria-hidden="true" class="icon"><use href="#i-forward"/></svg></button>
     </div>
-
-    <div class="footer-note" id="footerNote">
-      1 / 5 / 6 / 10 / 14 号线真实时刻表数据源自开源项目
-      <a href="https://github.com/BoyInTheSun/beijing-subway-routemap" target="_blank" rel="noopener">BoyInTheSun/beijing-subway-routemap</a>（CC-BY-SA-4.0）；
-      22号线基于 2026-12-26 开通运营参数推演。结果仅供日常通勤卡点参考，临时加开临客或延误请以站台屏 / 高德 / 亿通行为准。
+    <div id="trainInfoBar" role="status" hidden></div>
+  </section>
+  <section class="row" id="favorites"><h2><svg aria-hidden="true" class="icon"><use href="#i-star"/></svg>常坐站</h2><div class="row" id="favBar"></div></section>
+  <footer>列车位置为推算结果，22 号线按运营参数估算。实际到站请以站台信息为准。<br>
+    1 / 5 / 6 / 10 / 14 号线时刻表来自
+    <a href="https://github.com/BoyInTheSun/beijing-subway-routemap" target="_blank" rel="noopener">BoyInTheSun/beijing-subway-routemap</a>（CC-BY-SA-4.0）
+  </footer>
+</main>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="row"><h2 id="settingsTitle">通勤设置</h2><button aria-label="关闭" onclick="this.closest('dialog').close()"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
+  <div class="setting row">步行与进站耗时
+    <div class="row stepper">
+      <button aria-label="减少步行与进站耗时" onclick="adjustSetting('walkMin',-1)">−</button>
+      <span id="walkMinVal"></span>
+      <button aria-label="增加步行与进站耗时" onclick="adjustSetting('walkMin',1)">+</button>
     </div>
   </div>
-
-  <script src="./app.js"></script>
+  <div class="setting row">时刻偏移校准
+    <div class="row stepper">
+      <button aria-label="减少时刻偏移校准" onclick="adjustSetting('offsetMin',-1)">−</button>
+      <span id="offsetMinVal"></span>
+      <button aria-label="增加时刻偏移校准" onclick="adjustSetting('offsetMin',1)">+</button>
+    </div>
+  </div>
+  <label class="setting row">运行图
+    <select id="modeSelect" onchange="changeMode(this.value)">
+      <option value="auto">按星期自动</option><option value="weekday">工作日</option><option value="weekend">双休日 / 节假日</option>
+    </select>
+  </label>
+  <label class="setting row">外观
+    <select id="themeSelect" onchange="setTheme(this.value)">
+      <option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
+    </select>
+  </label>
+  <p>按北京时间计算。偏移设为正数时，所有预计到站时刻将相应推迟。设置自动保存在本机。</p>
+</dialog>
+<dialog id="picker" aria-labelledby="pickerTitle">
+  <div class="row"><h2 id="pickerTitle">选择车站</h2><button aria-label="关闭" onclick="this.closest('dialog').close()"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
+  <label class="search row"><svg aria-hidden="true" class="icon"><use href="#i-search"/></svg><input type="search" placeholder="搜索 6 条线的车站" aria-label="搜索站名" id="query" oninput="searchStations()"></label>
+  <div id="results"></div>
+</dialog>
+<script src="./scene.js"></script>
+<script src="./app.js"></script>
 </body>
 </html>

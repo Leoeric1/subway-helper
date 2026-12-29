@@ -231,34 +231,36 @@ const scene = (() => {
     </svg>`;
   }
 
-  // 两端都是驾驶室，车头为白灯，车尾为红灯。反向运行时整车镜像。
+  // 斜面车头朝右，平尾用竖向红灯收口。反向运行时整车镜像。
   const carriage = `<svg viewBox="0 0 116 42" aria-hidden="true">
     <ellipse cx="58" cy="36" rx="54" ry="4" fill="#142235" opacity=".24"/>
     <path d="M10 29h96l-7 7H17Z" fill="#273f51"/>
     ${repeat(4,i=>`<g transform="translate(${[20,46,70,96][i]} 35)">
       <circle r="3.4" fill="#142738"/><circle r="1.6" fill="#849aa6"/>
     </g>`)}
-    <path d="M2 23L9 10Q13 3 20 3H96Q103 3 107 10L114 23Q116 28 110 31L103 34H13L6 31Q0 28 2 23Z" fill="#eaf3f7" stroke="#678899" stroke-width="1"/>
-    <path d="M9 11Q14 3 21 3H95Q102 3 107 11Z" fill="#fbfeff"/>
-    <path d="M17 9l4-4h24l-3 4ZM71 9l3-4h22l4 4Z" fill="#b5cbd6"/>
-    <path d="M23 6h18m35 0h17" stroke="#8199a5"/>
-    <path d="M8 12h100l6 11-12 2H14L2 23Z" fill="#18364e"/>
-    <path d="M2 23l11 1h90l11-1v5l-10 2H12L2 28Z" fill="currentColor"/>
-    <path d="M7 30l8 2h86l8-2-6 4H13Z" fill="#aec5d0"/>
-    ${repeat(2,i=>`<g transform="${i?'translate(116 0) scale(-1 1)':'translate(0 0)'}">
-      <path d="M2 23L10 9l9 3-5 12Z" fill="#0e263a"/>
-      <path d="M5 21l6-10 5 2-4 8Z" fill="#53778d"/>
-      <path d="M6 20l5-9 2 1-6 9Z" fill="#a1c5d7"/>
-      <path d="M19 14h8v8H16Zm23 0h11v8H42Z" fill="#688da1"/>
-      <path d="M28 12h13v21H28Z" fill="#cfdee5" stroke="#7892a3" stroke-width=".7"/>
-      <path d="M30 14h4v8h-4Zm5 0h4v8h-4Z" fill="#1e394f"/>
-      <path d="M28 24h13v6H28Z" fill="currentColor"/>
-      <path d="M34.5 12v21" stroke="#476677" stroke-width=".65"/>
-      <path d="M4 26l5 1" stroke="#172e3e" stroke-width="4.2" stroke-linecap="round"/>
-      <path d="M4 26l5 1" stroke="${i?'#fffac1':'#ff5654'}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M2 13Q2 10 5 8L11 4Q13 3 17 3H93Q101 3 106 10L114 23Q116 28 110 31L102 34H8Q2 34 2 28Z" fill="#eaf3f7" stroke="#617f93"/>
+    <path d="M3 11L12 4H93Q100 4 103 8L92 11Z" fill="#fbfeff"/>
+    <path d="M17 9l5-4h24l-5 4ZM64 9l5-4h20l-5 4Z" fill="#b5cbd6"/>
+    <path d="M23 6h18m30 0h14" stroke="#8199a5"/>
+    <path d="M6 12H93L102 24H6Z" fill="#18364e"/>
+    <path d="M6 24H102L114 22V27L103 30H6Z" fill="currentColor"/>
+    <path d="M7 32H101L112 29L102 34H8Z" fill="#aec5d0"/>
+    ${repeat(2,i=>`<g transform="translate(${i*46} 0)">
+      <path d="M10 14h10v8H10Zm26 0h10v8H36Z" fill="#688da1"/>
+      <path d="M21 12h14v21H21Z" fill="#cfdee5" stroke="#7892a3" stroke-width=".7"/>
+      <path d="M23 14h4v8h-4Zm6 0h4v8h-4Z" fill="#1e394f"/>
+      <path d="M21 24h14v6H21Z" fill="currentColor"/>
+      <path d="M28 12v21" stroke="#476677" stroke-width=".65"/>
     </g>`)}
-    <path d="M55 9l3-6h3v31h-6Z" fill="#324959"/>
-    <path d="M57 11v22M59 11v22" stroke="#617a89" stroke-width=".8"/>
+    <path d="M48 11l9-8h5l-8 8v23h-6Z" fill="#324959"/>
+    <path d="M50 12v21M52 12v21" stroke="#617a89" stroke-width=".8"/>
+    <path d="M92 12L103 7Q109 13 114 22L101 25Z" fill="#0d2539"/>
+    <path d="M96 13l7-4 6 10-7 2Z" fill="#547d95"/>
+    <path d="M96 13l7-4 2 3-7 4Z" fill="#b8dbea"/>
+    <path d="M104 27l7-2" stroke="#fff9be" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M8 8Q2 9 2 14V28Q2 34 9 34L11 31Q8 30 8 27Z" fill="#91adbe" stroke="#567587" stroke-width=".9"/>
+    <rect x="2" y="16" width="7" height="13" rx="2.5" fill="#23394b"/>
+    <rect x="3.5" y="19" width="4" height="8" rx="1.6" fill="#ff4945"/>
   </svg>`;
   return { landscape, bridge, carriage };
 })();

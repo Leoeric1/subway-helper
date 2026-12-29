@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "include": [
+    "/*"
+  ],
+  "exclude": [
+    "/",
+    "/index.html",
+    "/app.js",
+    "/favorites.js",
+    "/scene.js",
+    "/style.css",
+    "/manifest.json",
+    "/data/*"
+  ]
+}

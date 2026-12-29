@@ -135,7 +135,7 @@ article {padding:20px 23px 16px}
 .stop,.car {position:absolute;display:block;padding:0;min-height:0}
 .stop:hover,.car:hover {background:none}
 .stop {top:0;bottom:80px;width:116px;margin-left:-58px;cursor:pointer}
-.stop:before {content:"";position:absolute;top:44px;bottom:16px;left:calc(50% - 1px);width:2px;background:var(--steel);box-shadow:1px 0 #fff6}
+.stop:before {content:"";position:absolute;top:44px;bottom:16px;left:calc(50% - 1px);width:2px;background:var(--steel);opacity:.5;box-shadow:1px 0 #fff6}
 .stop span {position:absolute;top:16px;left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 11px;font-size:14px;font-weight:600;box-shadow:0 2px 4px #12304a26}
 .stop i {position:absolute;left:50%;top:148px;width:15px;height:15px;transform:translate(-50%,-50%) scaleY(.77);background:#fff;border:4px solid var(--line);border-radius:50%}
 .stop i.interchange {width:22px;border-radius:20px}
@@ -143,15 +143,18 @@ article {padding:20px 23px 16px}
 .stop[aria-pressed=true] span:after {content:"";position:absolute;bottom:-6px;left:calc(50% - 6px);border:6px solid transparent;border-top:7px solid #006d61;border-bottom:none}
 .stop[aria-pressed=true] i {background:#00786b;border:3px solid white;outline:3px solid #00786b}
 .stop.nearest span:before {content:"";background:#379afd;width:9px;height:9px;border:2px solid white;border-radius:50%;position:absolute;right:-3px;top:-3px}
-.car {height:46px;width:92px;left:-46px;transition:transform 1s linear}
-.car svg {display:block;width:100%;pointer-events:none;transform:scaleX(var(--length))}
-.car.up {top:85px;color:#167ae0}
-.car.down {top:139px;color:#f07829}
+.car {height:46px;width:92px;left:-46px;will-change:transform}
+.land {opacity:.61}
+.dark .land {opacity:.7}
+.viaduct {opacity:.9}
+.car svg {display:block;filter:drop-shadow(0 1.5px 1.5px #0e223d55);transition:transform .22s linear;width:100%;pointer-events:none;transform:scaleX(var(--length))}
+.car.up {top:85px;color:#026ae1}
+.car.down {top:139px;color:#ef620b}
 .car.reverse svg {transform:scaleX(calc(-1 * var(--length)))}
 .car b {position:absolute;left:50%;top:0;transform:translateX(-50%)}
-.playing .car {transition-duration:.25s}
-@media(prefers-reduced-motion: reduce) { .car {transition:none} }
-#favorites {gap:20px;padding:4px 0 18px}
+
+@media(prefers-reduced-motion: reduce) { .car,.car svg {transition:none} }
+#favorites {padding:0 0 18px}
 #favorites h2 {flex:none;font-size:15px}
 .stationChoice {gap:7px;color:var(--ink);font-size:13px;padding:0 12px}
 .stationChoice b {min-width:23px;line-height:20px;border-radius:6px;color:white;background:color-mix(in srgb,var(--route) 72%,#172b3b);font-size:12px}
@@ -237,7 +240,7 @@ select {padding:10px;width:144px}
   #trackLegend span {gap:3px}
   #trackLegend svg {width:17px}
   .car {width:78px;left:-39px;margin-top:3px}
-  #favorites {align-items:start;gap:9px;flex-direction:column;padding-bottom:14px}
+  #favorites {padding-bottom:14px}
   #favorites h2 {gap:6px;font-size:14px}
   .stationChoice {padding:0 9px}
   footer {padding-top:12px}
@@ -253,4 +256,39 @@ select {padding:10px;width:144px}
   .mapHead h2 svg {display:none}
   .setting {font-size:13px;gap:4px}
   dialog {padding:14px}
+}
+
+.favTitle {margin-bottom:7px}
+.favTitle small,#expires {color:var(--muted);font-size:12px}
+#syncOpen,#copyCode {margin-left:auto;color:var(--brand);font-weight:bold}
+#favBar button {position:relative;cursor:grab;touch-action:none;user-select:none;-webkit-touch-callout:none;-webkit-user-select:none}
+#favBar .dragging {cursor:grabbing;z-index:4;box-shadow:0 5px 15px #172b3b26;border-color:var(--brand)}
+.insertAfter:after,.insertBefore:before {content:"";position:absolute;top:1px;bottom:1px;width:3px;border-radius:3px;background:var(--brand)}
+.insertBefore:before {left:-6px}
+.insertAfter:after {right:-6px}
+#syncControls {border:0;min-width:0;padding:0;margin:16px 0 0}
+#syncControls:disabled {opacity:.75}
+#syncControls button {background:var(--soft);color:var(--brand);font-weight:600}
+#syncControls #inviteBtn,#syncControls #pairBtn {background:#00786b;color:white}
+#inviteBtn {width:100%;height:44px}
+#inviteBox,#syncLocal,#syncRemote {margin-top:16px;border-top:1px solid var(--edge-ui);padding-top:14px}
+#syncRemote {display:flex;flex-wrap:wrap;gap:6px}
+#syncRemote button {font-size:13px}
+#syncRemote #leaveSync {color:var(--miss);background:var(--bg)}
+#inviteCode {display:block;text-align:center;font:600 clamp(17px,5vw,23px)/2 monospace;user-select:all}
+#deviceCount:not(:empty) {color:var(--brand);margin-bottom:10px}
+#pairCode {font-size:16px;padding:10px;border-radius:9px;background:var(--bg);flex:1;text-transform:uppercase}
+#syncLocal .row {margin-top:8px}
+#syncStatus {margin-top:10px;font-size:13px;color:var(--muted)}
+#demoSpeed {margin-left:auto;width:auto;padding:7px 4px;color:var(--brand);font-weight:600}
+.playing #demo {margin-left:0}
+@media(max-width:440px) {
+ .playing .mapHead {gap:5px}
+ .playing .mapHead h2 svg {display:none}
+ .playing .mapHead h2 {font-size:14px}
+ .playing #demoSpeed {font-size:12px}
+ .playing #demo {padding:0 6px}
+}
+@media(max-width:360px) {
+ .playing .mapHead h2 {display:none}
 }

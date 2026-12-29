@@ -13,9 +13,9 @@ let state = {
   offsetMin: 0,
   dayMode: 'auto', // auto | weekday | weekend
   favorites: [
-    { lineId: '22', index: 6, name: '通州北关' },
+    { lineId: '22', index: 6, name: '运河商务区' },
     { lineId: '22', index: 11, name: '燕郊' },
-    { lineId: '6', index: 28, name: '通州北关' },
+    { lineId: '6', index: 28, name: '运河商务区' },
     { lineId: '1', index: 18, name: '国贸' },
     { lineId: '10', index: 19, name: '国贸' }
   ],
@@ -70,7 +70,7 @@ night.addEventListener('change', () => {
 });
 
 async function getJSON(file) {
-  const res = await fetch('./data/' + file + '.json');
+  const res = await fetch('./data/' + file + '.json' + (file==='lines-index'?'?v=yunhe1':''));
   if (!res.ok) throw new Error(file + ': HTTP ' + res.status);
   return res.json();
 }
@@ -97,13 +97,17 @@ async function init() {
       if (!ln.stations[state.stationIndex[ln.id]]) state.stationIndex[ln.id] = 0;
     });
     if (!current()) state.lineId = LINES_INDEX[0].id;
-    state.favorites = state.favorites.filter(f => LINE_MAP[f.lineId]?.stations[f.index]);
+    state.favorites = state.favorites.filter(f => LINE_MAP[f.lineId]?.stations[f.index])
+      .map(f=>({...f,name:LINE_MAP[f.lineId].stations[f.index].name}));
+    saveState();
     await loadLineData(state.lineId);
     renderLineTabs();
     renderStation(true);
     $('station').inert = false;
     bindKeyboardShortcuts();
     observeTrack();
+    setupFavoriteSort();
+    setupSync();
     setInterval(tick, 1000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) tick();
@@ -200,9 +204,14 @@ function computeExactNext(meta, data, stIdx, dir, now) {
   return results.slice(0, 3);
 }
 
+// 只对视觉里程做三次插值。以左右区间平均耗时确定共用斜率，过站时保持速度连续。
+function travelRatio(t, span, prev=span, next=span) {
+  const slope = adjacent => 1.6*span/(span+Math.max(.1,adjacent));
+  return t + t*(1-t)*((1-t)*(slope(prev)-1) - t*(slope(next)-1));
+}
 function computeExactTrains(meta, data, now) {
   const dayKey = getDayType(now).key;
-  const nowMin = getNowMinutes(now);
+  const nowMin = getNowMinutes(now) + now.getMilliseconds()/60000;
   const active = [];
   const stCount = meta.stations.length;
 
@@ -219,7 +228,8 @@ function computeExactTrains(meta, data, now) {
         const a = tr[j], b = tr[j + 1];
         if (nowMin >= a[1] && nowMin <= b[1]) {
           const span = Math.max(0.1, b[1] - a[1]);
-          const ratio = (nowMin - a[1]) / span;
+          const ratio = travelRatio((nowMin-a[1])/span, span,
+            j ? a[1]-tr[j-1][1] : span, tr[j+2] ? tr[j+2][1]-b[1] : span);
           // 环线跨首尾站处理（如 44 -> 0 或 0 -> 44）
           let posIdx;
           if (meta.isLoop && Math.abs(b[0] - a[0]) > stCount / 2) {
@@ -336,7 +346,10 @@ function posMinToIdx(cumMin, posMin) {
   if (posMin >= cumMin[last]) return last;
   for (let i = 0; i < last; i++) {
     if (posMin >= cumMin[i] && posMin <= cumMin[i + 1]) {
-      return i + (posMin - cumMin[i]) / Math.max(0.1, cumMin[i + 1] - cumMin[i]);
+      const span = Math.max(.1,cumMin[i+1]-cumMin[i]);
+      return i + travelRatio((posMin-cumMin[i])/span,span,
+        i ? cumMin[i]-cumMin[i-1] : span,
+        i+2<=last ? cumMin[i+2]-cumMin[i+1] : span);
     }
   }
   return 0;
@@ -344,7 +357,7 @@ function posMinToIdx(cumMin, posMin) {
 
 function computeModelTrains(meta, data, now) {
   const hw = getModelHeadway(data, now);
-  const nowMin = getNowMinutes(now);
+  const nowMin = getNowMinutes(now) + now.getMilliseconds()/60000;
   const maxMin = data.cumMin[data.cumMin.length - 1];
   const shortIdx = data.shortTurnIndex;
   const shortMaxMin = shortIdx !== null ? data.cumMin[shortIdx] : null;
@@ -503,10 +516,11 @@ $('results').addEventListener('click', e => {
   if (e.target.closest('button')) $('picker').close();
 });
 function searchStations() {
-  const term = $('query').value.trim();
+  const term = $('query').value.trim().replace(/站$/,'');
   let html = !term && state.favorites.length ? '<h3>常坐站</h3>' + $('favBar').innerHTML : '';
   for (const ln of term ? LINES_INDEX : [current()]) {
-    const matches = ln.stations.map((s,i) => s.name.includes(term)
+    const matches = ln.stations.map((s,i) => (s.name.includes(term) ||
+      (s.name==='运河商务区' && '通州北关'.includes(term)))
       ? stationButton(ln.id,i,s.note) : '').join('');
     if (matches) html += '<h3>'+ln.name+'</h3>'+matches;
   }
@@ -538,8 +552,7 @@ function toggleFavorite() {
   const pos = state.favorites.findIndex(f => f.lineId === meta.id && f.index === idx);
   if (pos >= 0) state.favorites.splice(pos, 1);
   else state.favorites.push({ lineId: meta.id, index: idx, name: meta.stations[idx].name });
-  saveState();
-  renderFavorites();
+  favoritesChanged();
 }
 
 
@@ -556,6 +569,7 @@ function renderFavorites() {
   btn.setAttribute('aria-pressed', saved);
   btn.title = saved ? '取消收藏' : '收藏本站';
   btn.setAttribute('aria-label', btn.title);
+  if ($('favBar').querySelector('.dragging')) return;
   $('favBar').innerHTML = state.favorites.map(f => stationButton(f.lineId,f.index)).join('') || '点站名旁的星标添加常坐站';
 }
 
@@ -658,7 +672,27 @@ function renderArrival(dir, list) {
   }
 }
 // 轨道：只更新位置和文字，不重建车站、列车及换乘控件。
-let gap, start, viewport, demoTimer, demoStart, inspected;
+let gap, start, viewport, demoTimer, demoStart, demoBase, inspected, animationFrame;
+let demoSpeed = 60;
+function changeSpeed(value) {
+  const now = performance.now();
+  demoBase += (now-demoStart)*demoSpeed;
+  demoStart = now;
+  demoSpeed = Number(value);
+}
+function moveCars(now) {
+  animationFrame = 0;
+  if (document.hidden) return;
+  let moving = false;
+  for (const el of cars.values()) {
+    if (el.x === el.goal) continue;
+    const progress = reduced.matches ? 1 : Math.min(1,Math.max(0,(now-el.since)/el.duration));
+    el.x = progress===1 ? el.goal : el.origin + (el.goal-el.origin)*progress;
+    el.style.transform = 'translate3d('+el.x.toFixed(3)+'px,0,0)';
+    moving ||= progress<1;
+  }
+  if (moving) animationFrame = requestAnimationFrame(moveCars);
+}
 const cars = new Map();
 const xAt = index => start + index*gap;
 const motion = () => reduced.matches ? 'instant' : 'smooth';
@@ -752,7 +786,18 @@ function placeCar(tr,id,pos) {
     el.setAttribute('aria-label',tr.desc);
     if (inspected === id) setText($('trainInfoBar').firstElementChild,tr.desc);
   }
-  el.style.transform = 'translateX('+xAt(pos).toFixed(2)+'px)';
+  const x = xAt(pos);
+  if (x===el.goal) return;
+  el.goal = x;
+  el.origin = el.x ?? x;
+  el.since = performance.now();
+  el.duration = demoTimer ? 100 : 1000;
+  if (reduced.matches || el.x===undefined || Math.abs(x-el.x)>gap*.55) {
+    el.x = x;
+    el.style.transform = 'translate3d('+x.toFixed(3)+'px,0,0)';
+  } else if (!animationFrame) {
+    animationFrame = requestAnimationFrame(moveCars);
+  }
 }
 
 function renderTrains(now) {
@@ -792,7 +837,7 @@ function renderTrains(now) {
     if (!active.has(id)) { el.remove(); cars.delete(id); }
   }
   if (!cars.has(inspected) && inspected) inspect(null);
-  const label = demoTimer ? '演示 '+now.toTimeString().slice(0,5)+' · 30×'
+  const label = demoTimer ? '演示 '+now.toTimeString().slice(0,5)
     : trains.length ? '推算在途 '+trains.length+' 列' : '暂无在途列车';
   setText($('trainCountPill'),label);
 }
@@ -814,6 +859,9 @@ function tick() {
 
 function stopDemo() {
   clearInterval(demoTimer);
+  cancelAnimationFrame(animationFrame);
+  animationFrame = 0;
+  $('demoSpeed').hidden = true;
   demoTimer = null;
   inspect(null);
   $('map').classList.remove('playing');
@@ -833,13 +881,15 @@ function toggleDemo() {
   $('demo').innerHTML = icon('stop')+'结束演示';
   const base = beijingNow();
   base.setHours(8,0,0,0);
-  demoStart = performance.now();
+  $('demoSpeed').hidden = false;
+  demoBase = base.getTime();
+  const started = demoStart = performance.now();
   demoTimer = setInterval(() => {
     if (document.hidden) return;
     const elapsed = performance.now()-demoStart;
-    if (elapsed >= 120000) return toggleDemo();
-    renderTrains(new Date(base.getTime()+elapsed*30));
-  },250);
+    if (performance.now()-started >= 120000) return toggleDemo();
+    renderTrains(new Date(demoBase+elapsed*demoSpeed));
+  },100);
   renderTrains(base);
 }
 

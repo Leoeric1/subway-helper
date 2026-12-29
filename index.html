@@ -10,7 +10,7 @@
   <script>
     try { document.documentElement.dataset.theme = localStorage.getItem('subway-theme') || 'auto'; } catch {}
   </script>
-  <link rel="stylesheet" href="./style.css?v=1ad38f9">
+  <link rel="stylesheet" href="./style.css?v=yunhe1">
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
@@ -64,6 +64,9 @@
   <section class="sheet" id="map" aria-label="列车位置推演">
     <div class="mapHead row">
       <h2><svg aria-hidden="true" class="icon"><use href="#i-map"/></svg>列车位置</h2><span id="trainCountPill"></span>
+      <select id="demoSpeed" hidden aria-label="演示速度" onchange="changeSpeed(this.value)">
+        <option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option>
+      </select>
       <button id="demo" onclick="toggleDemo()"><svg aria-hidden="true" class="icon"><use href="#i-play"/></svg>动画演示</button>
     </div>
     <div id="trackScroll" tabindex="0" aria-label="左右滑动浏览车站，点击列车查看区间">
@@ -77,12 +80,42 @@
     </div>
     <div id="trainInfoBar" role="status" hidden></div>
   </section>
-  <section class="row" id="favorites"><h2><svg aria-hidden="true" class="icon"><use href="#i-star"/></svg>常坐站</h2><div class="row" id="favBar"></div></section>
+  <section id="favorites"><div class="row favTitle"><h2><svg aria-hidden="true" class="icon"><use href="#i-star"/></svg>常坐站</h2><small>拖动排序</small>
+    <button id="syncOpen">跨端同步</button></div>
+    <div class="row" id="favBar" aria-label="常坐站，可拖动或按 Alt 加左右方向键排序"></div>
+  </section>
   <footer>列车位置为推算结果，22 号线按运营参数估算。实际到站请以站台信息为准。<br>
     1 / 5 / 6 / 10 / 14 号线时刻表来自
     <a href="https://github.com/BoyInTheSun/beijing-subway-routemap" target="_blank" rel="noopener">BoyInTheSun/beijing-subway-routemap</a>（CC-BY-SA-4.0）
   </footer>
 </main>
+<dialog id="syncDialog" aria-labelledby="syncHeading">
+  <div class="row"><h2 id="syncHeading">常坐站同步</h2>
+    <button aria-label="关闭" onclick="$('syncDialog').close()"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button>
+  </div>
+  <p>仅同步收藏和顺序。与自己的设备配对即可，分享网页不会分享收藏。</p>
+  <fieldset id="syncControls">
+    <div id="deviceCount"></div>
+    <button id="inviteBtn" onclick="syncFavorites('invite')">生成配对码</button>
+    <div id="inviteBox" hidden>
+      <strong id="inviteCode"></strong>
+      <div class="row"><small id="expires"></small><button id="copyCode">复制</button></div>
+      <p>在另一台设备打开本页，点「跨端同步」输入此码。请勿转发给别人。</p>
+    </div>
+    <div id="syncLocal">
+      <label for="pairCode">已有配对码</label>
+      <div class="row"><input id="pairCode" maxlength="24" placeholder="输入 16 位配对码" autocapitalize="characters" autocomplete="off">
+      <button id="pairBtn" onclick="syncFavorites('join')">配对</button></div>
+      <p>生成配对码会将收藏保存到云端。配对时合并已有收藏，优先保留云端顺序。</p>
+    </div>
+    <div id="syncRemote" hidden>
+      <button onclick="syncFavorites()">立即同步</button>
+      <button onclick="if(confirm('断开其他设备并作废配对码？')) syncFavorites('revoke')">断开其他设备</button>
+      <button id="leaveSync" onclick="if(confirm('断开后保留本机收藏。最后一台设备断开时会清除云端副本，继续吗？')) syncFavorites('leave')">断开本机</button>
+    </div>
+    <div id="syncStatus" role="status"></div>
+  </fieldset>
+</dialog>
 <dialog id="settings" aria-labelledby="settingsTitle">
   <div class="row"><h2 id="settingsTitle">通勤设置</h2><button aria-label="关闭" onclick="this.closest('dialog').close()"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
   <div class="setting row">步行与进站耗时
@@ -116,7 +149,8 @@
   <label class="search row"><svg aria-hidden="true" class="icon"><use href="#i-search"/></svg><input type="search" placeholder="搜索 6 条线的车站" aria-label="搜索站名" id="query" oninput="searchStations()"></label>
   <div id="results"></div>
 </dialog>
-<script src="./scene.js?v=1ad38f9"></script>
-<script src="./app.js?v=1ad38f9"></script>
+<script src="./scene.js?v=yunhe1"></script>
+<script src="./favorites.js?v=yunhe1"></script>
+<script src="./app.js?v=yunhe1"></script>
 </body>
 </html>

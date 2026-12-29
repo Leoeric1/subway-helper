@@ -73,12 +73,12 @@ const scene = (() => {
       <use href="#rails" y="110"/><use href="#rails" y="164"/>
       <path d="M0 188h${width}" stroke="var(--edge)" stroke-width="4"/>
       <path d="M0 196h${width}" stroke="var(--shade)" stroke-width="5"/>
-      <path d="M${start} 148h${span}" stroke="var(--line)" stroke-width="4"/>
       ${repeat(count,i=>`<g transform="translate(${start+i*gap} 0)">
         <path d="M-44 159h88v5h-88Z" fill="var(--steel)"/>
-        <path d="M-44 159l9-24h88l-9 24Z" fill="var(--platform)"/>
+        <path d="M-40 159q-4 0-3-4l6-16q2-4 6-4h80q5 0 3 5l-6 15q-1 4-6 4Z" fill="var(--platform)"/>
         <path d="M-36 138h86M-41 156h85" stroke="#ebae40" stroke-width="2" stroke-dasharray="4 1"/>
       </g>`)}
+      <path d="M${start} 148h${span}" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
     </svg>`;
   }
 

@@ -25,7 +25,7 @@ const scene = (() => {
       <path d="${shape}" fill="url(#louvers)" opacity=".6"/>
       <path d="M-16 8Q-7 48 -20 127H-8Q-2 54 -7 9Z" fill="var(--facet)" opacity=".4"/>
       <path d="M7 9Q2 68 9 127H19Q7 54 16 8Z" fill="var(--shine)" opacity=".4"/>
-      <g fill="none" stroke="var(--shine)" stroke-width=".67">
+      <g fill="none" stroke="var(--shine)" stroke-width=".67" opacity=".78">
         ${repeat(11,i=>{const x=i-5;return `<path d="M${3*x} 9 Q${1.4*x} 54 ${3.8*x} 126"/>`;})}
         <path d="M-16 8Q0 15 16 8M-14 14Q0 20 14 14M-13 38q13 3 26 0M-13 71h26M-16 97h32"/>
       </g>
@@ -40,11 +40,11 @@ const scene = (() => {
     const west = 'M-32 8L6 -2 5 23 -18 30 -33 104H-51Z';
     const south = 'M6 -2L33 17 50 104H33L20 32 5 23Z';
     const inner = 'M-18 30L-9 37 -21 104H-33Z M20 32L12 38 23 104H33Z';
-    return `<g id="cctv-hq" stroke-linejoin="round">
+    return `<g id="cctv-hq" stroke-linejoin="round" opacity=".84">
       <defs>
         <pattern id="cctvGlass" width="12" height="14" patternUnits="userSpaceOnUse">
           <path d="M0 3.5h12M0 7h12M0 10.5h12M3 0v14M9 0v14" stroke="var(--shine)" stroke-width=".45" opacity=".46"/>
-          <path d="M0 0L12 14M12 0L0 14" stroke="var(--steel)" stroke-width=".9" opacity=".67"/>
+          <path d="M0 0L12 14M12 0L0 14" stroke="var(--steel)" stroke-width=".9" opacity=".54"/>
           <path d="M0 1L12 15M12 1L0 15" stroke="var(--shine)" stroke-width=".5" opacity=".66"/>
           <path d="M3 7h2M9 10.5h1.5" stroke="var(--lit)" opacity=".65"/>
         </pattern>
@@ -54,7 +54,7 @@ const scene = (() => {
       <path d="M-30 81H30V104H-30Z" fill="var(--facet)"/>
       <path d="${inner}" fill="var(--steel)"/>
       <path d="${inner}" fill="url(#cctvGlass)" opacity=".57"/>
-      <path d="M-18 30L5 23 20 32 12 38 2 34 -9 37Z" fill="#172e46"/>
+      <path d="M-18 30L5 23 20 32 12 38 2 34 -9 37Z" fill="var(--steel)"/>
       <path d="M-18 30L5 23 2 34 -9 37Z" fill="var(--facet)" opacity=".57"/>
       <path d="M-14 32L-3 29M10 29l6 4" stroke="var(--lit)" stroke-width=".9" stroke-dasharray="1 3"/>
       <path d="${west}" fill="url(#facade)"/>
@@ -67,43 +67,61 @@ const scene = (() => {
     </g>`;
   }
 
-  // 祈年殿三层攒尖顶。屋脊、斗拱、红柱和白石台基分别绘制。
+  // 祈年殿的三重檐逐层收分，柱廊只露在最下层屋檐下。
   function temple() {
-    const roof = `<path d="M-51 18Q-22 16 0 0Q22 16 51 18L42 22H-42Z" fill="var(--roof)"/>
-      <g stroke="var(--shine)" stroke-width=".85" opacity=".75" fill="none">
-        ${repeat(13,i=>`<path d="M${(i-6)*1.2} 5Q${(i-6)*4.5} 16 ${(i-6)*7.5} 19"/>`)}
+    const roof = `<path d="M-50 17Q-22 16 0 0Q22 16 50 17Q0 25 -50 17Z" fill="var(--roof)"/>
+      <g stroke="var(--shine)" stroke-width=".8" opacity=".5" fill="none">
+        ${repeat(13,i=>`<path d="M${(i-6)*1.2} 5Q${(i-6)*3.6} 15 ${(i-6)*7} ${20-(i-6)**2*.06}"/>`)}
       </g>
-      <path d="M-51 17Q-47 21 -35 20H35Q47 21 51 17" fill="none" stroke="var(--crown)" stroke-width="1.7"/>
-      <path d="M-39 22h78v5h-78Z" fill="var(--facet)"/>
-      <path d="M-36 24h72" stroke="var(--crown)" stroke-dasharray="2 3"/>`;
+      <path d="M-50 17Q0 24 50 17L39 22Q0 27 -39 22Z" fill="var(--facet)"/>
+      <path d="M-50 17Q0 24 50 17" fill="none" stroke="var(--crown)" stroke-width="1.3"/>
+      <path d="M-38 21Q0 26 38 21" stroke="var(--crown)" stroke-dasharray="2 3" fill="none"/>`;
     return `<g>
-      <path d="M-36 29h72v44h-72Z" fill="var(--pillar)"/>
-      ${repeat(10,i=>`<path d="M${-32+i*7} 40v34" stroke="var(--shade)" stroke-width="3"/>`)}
-      <g transform="translate(0 32)">${roof}</g>
-      <g transform="translate(0 17) scale(.83)">${roof}</g>
+      <path d="M-35 47H35V70H-35Z" fill="var(--pillar)"/>
+      ${repeat(9,i=>`<path d="M${-32+i*8} 51v19" stroke="var(--shade)" stroke-width="4"/>`)}
+      <g transform="translate(0 29)">${roof}</g>
+      <g transform="translate(0 15) scale(.83 .9)">${roof}</g>
       <g transform="scale(.65 .95)">${roof}</g>
       <path d="M0 -8V2" stroke="var(--goldRoof)" stroke-width="2"/><circle cy="-3" r="3" fill="var(--goldRoof)"/>
-      ${repeat(3,i=>`<path d="M${-44-i*6} ${73+i*5}h${88+i*12}" stroke="var(--city0)" stroke-width="5"/>
-        <path d="M${-44-i*6} ${71+i*5}h${88+i*12}" stroke="var(--shine)" stroke-width="2" stroke-dasharray="1.5 2"/>`)}
+      ${repeat(3,i=>`<path d="M${-44-i*6} ${70+i*5}h${88+i*12}" stroke="var(--city0)" stroke-width="5"/>
+        <path d="M${-44-i*6} ${68+i*5}h${88+i*12}" stroke="var(--shine)" stroke-width="2" stroke-dasharray="1.5 2"/>`)}
     </g>`;
   }
 
-  // 望京 SOHO 的三道弧面，层线随体量收进。
+  // 望京 SOHO：弧形楼层线沿立面转折，裁到塔身边缘。
   function soho() {
-    return [[-47,31,.64],[36,18,.8],[-4,0,1]].map(([x,y,k])=>`
-      <g transform="translate(${x} ${y}) scale(${k})">
-        <path d="M-45 90Q-42 60 -15 18Q-1 -4 11 3Q38 26 44 90Z" fill="url(#steelFace)"/>
-        ${repeat(20,i=>{
-          const t=(i+1)/20, w=43*Math.sqrt(t), z=4+t*86;
-          return `<path d="M${2-w} ${z} q${w} ${5*t} ${2*w} -1" fill="none" stroke="var(--shine)" stroke-width="1.6"/>`;
-        })}
-        <path d="M11 4Q21 26 19 90H44Q38 26 11 4" fill="var(--facet)" opacity=".24"/>
-      </g>`).join('');
+    const face = 'M-46 90C-42 51 -12 4 8 2C27 0 42 53 44 90Z';
+    return `<defs>
+      <clipPath id="sohoFace"><path d="${face}"/></clipPath>
+      <g id="sohoTower" clip-path="url(#sohoFace)">
+        <path d="${face}" fill="url(#steelFace)"/>
+        <path d="M8 2Q29 29 15 90H44V0Z" fill="var(--facet)" opacity=".28"/>
+        <g fill="none" stroke="var(--shine)" stroke-width="1.35" opacity=".7">
+          ${repeat(20,i=>`<path d="M-48 ${i*4.6+2}q57 12 95 -4"/>`)}
+        </g>
+      </g>
+    </defs>
+    <use href="#sohoTower" transform="translate(-47 31) scale(.64)"/>
+    <use href="#sohoTower" transform="translate(36 18) scale(-.8 .8)"/>
+    <use href="#sohoTower" x="-4"/>`;
+  }
+
+  function tvTower() {
+    return `<g>
+      <path d="M-6 130Q-2 98 -2 52H2Q2 98 6 130" fill="url(#steelFace)"/>
+      <path d="M0 42V4" stroke="var(--facet)" stroke-width="1.8"/>
+      <path d="M0 25V2" stroke="var(--pillar)" stroke-dasharray="3 2" stroke-width="2"/>
+      <path d="M-6 39L-4 34H4L6 39Z" fill="var(--landmark)"/>
+      <path d="M-13 40Q0 36 13 40Q10 51 3 54H-3Q-10 51 -13 40Z" fill="url(#steelFace)"/>
+      <path d="M-12 41Q0 43 12 41L10 45Q0 47 -10 45Z" fill="var(--steel)" opacity=".72"/>
+      <path d="M-13 40Q0 42 13 40M-10 46Q0 48 10 46" stroke="var(--crown)" stroke-width="1.2" fill="none"/>
+    </g>`;
   }
 
   function landscape(width,gap) {
     const mobile = width<540;
     const anchor = gap/2;
+    const outer = Math.min(410,width/2-72);
     // 全景仅绘制一份，最高点置于站名间隙，中间为选中站牌留白。
     const blockData=[
       [-598,90,22,1],[-571,73,22,2],[-540,94,18,0],[-509,101,28,1],
@@ -187,16 +205,9 @@ const scene = (() => {
       <g opacity=".87">${middle}</g>
       <g transform="translate(${-anchor} 40) scale(${mobile ? .73:.92} .94)">${cctv()}</g>
       <g transform="translate(${anchor} 16) scale(${mobile ? .83:1} 1)">${zun()}</g>
-      ${width>630 ? `<g transform="translate(-410 60) scale(.95)">${temple()}</g>
-      <g transform="translate(415 57) scale(.91)">${soho()}</g>`:''}
-      ${width>440 ? `<g transform="translate(244 12)">
-        <path d="M-5 130L-1 48h2l4 82" fill="var(--landmark)"/>
-        <path d="M0 49V7" stroke="var(--facet)" stroke-width="1.8"/>
-        <path d="M0 23V2" stroke="var(--pillar)" stroke-dasharray="3 2" stroke-width="1.8"/>
-        <path d="M-6 35h12v12H-6Z" fill="var(--city1)"/>
-        <path d="M-13 40h26l-7 12H-6Z" fill="url(#steelFace)"/>
-        <path d="M-13 40h26M-9 46H9" stroke="var(--crown)" stroke-width="1.5"/>
-      </g>`:''}
+      ${width>=850 ? `<g transform="translate(${-outer} 50) scale(.95)">${temple()}</g>
+      <g transform="translate(${outer} 57) scale(.91)">${soho()}</g>`:''}
+      ${width>=540 ? `<g transform="translate(250 12)">${tvTower()}</g>`:''}
       <path d="M-600 94h1200v52H-600Z" fill="url(#mist)"/>
       <g opacity=".92">
         ${repeat(39,i=>tower(i*31-610,107+i*17%20,18+i*7%18,i%3))}

@@ -200,9 +200,13 @@ select {padding:10px;width:144px}
   header button,.name #favToggleBtn,#locBtn,.stepper button {width:44px;flex:none}
   header button {background:none}
   #lineTabs {scroll-margin-top:8px;margin-top:8px;gap:3px;padding:3px;border-radius:12px}
-  #lineTabs button {font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;gap:5px;padding:0;min-height:46px;border-radius:9px}
-  #lineTabs i {width:7px;height:7px}
-  #lineTabs small,#lineTabs button[aria-pressed=true] i {display:none}
+  #lineTabs button {position:relative;font-size:20px;line-height:22px;font-weight:700;font-variant-numeric:tabular-nums;padding:0;min-height:50px;border-radius:9px}
+  #lineTabs button span {display:grid;justify-items:center;row-gap:2px}
+  #lineTabs small {font-size:11px;line-height:13px;font-weight:500;letter-spacing:1px;padding-left:1px;color:var(--muted)}
+  #lineTabs i {position:absolute;top:14px;left:calc(50% - 17px);width:6px;height:6px}
+  #lineTabs button:is([data-line="22"],[data-line="10"],[data-line="14"]) i {left:calc(50% - 20px)}
+  #lineTabs button[aria-pressed=true] i {display:none}
+  #lineTabs button[aria-pressed=true] small {color:inherit}
   #lineTabs button[aria-pressed=true] {background:var(--line);color:#06101a}
   #lineTabs button[aria-pressed=true]:is([data-line="1"],[data-line="5"]) {color:white}
   .quickPick {margin-left:auto;display:inline-flex;color:var(--brand);font-weight:600;min-height:44px;padding:0 5px;gap:5px}

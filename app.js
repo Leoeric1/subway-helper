@@ -524,7 +524,7 @@ function requestLocation() {
 
 function renderLineTabs() {
   $('lineTabs').innerHTML = LINES_INDEX.map((ln,i) => `
-    <button title="${ln.name} · 快捷键 ${i+1}" onclick="switchLine('${ln.id}')">
+    <button data-line="${ln.id}" aria-label="${ln.name}" title="${ln.name} · 快捷键 ${i+1}" onclick="switchLine('${ln.id}')">
       <i style="background:${ln.color}"></i><span>${ln.id}<small>号线</small></span>
     </button>`).join('');
 }

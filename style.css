@@ -199,10 +199,12 @@ select {padding:10px;width:144px}
   header button,.name button,.actions button,.mapFoot button,.stationChoice,dialog button,#results .stationChoice {min-height:44px}
   header button,.name #favToggleBtn,#locBtn,.stepper button {width:44px;flex:none}
   header button {background:none}
-  #lineTabs {scroll-margin-top:8px}
-  #lineTabs small {font-size:11px;font-weight:500;margin-left:1px}
-  #lineTabs button span {font-variant-numeric:tabular-nums}
-  #lineTabs button[aria-pressed=true] {box-shadow:0 2px 5px #11253517}
+  #lineTabs {scroll-margin-top:8px;margin-top:8px;gap:3px;padding:3px;border-radius:12px}
+  #lineTabs button {font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;gap:5px;padding:0;min-height:46px;border-radius:9px}
+  #lineTabs i {width:7px;height:7px}
+  #lineTabs small,#lineTabs button[aria-pressed=true] i {display:none}
+  #lineTabs button[aria-pressed=true] {background:var(--line);color:#06101a}
+  #lineTabs button[aria-pressed=true]:is([data-line="1"],[data-line="5"]) {color:white}
   .quickPick {margin-left:auto;display:inline-flex;color:var(--brand);font-weight:600;min-height:44px;padding:0 5px;gap:5px}
   .quickPick svg {width:17px}
   #picker,#settings {width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain}
@@ -217,9 +219,6 @@ select {padding:10px;width:144px}
   .stop span {font-size:13px;padding:7px 8px}
   #locBtn:disabled svg {animation:pulse .85s alternate infinite}
   @keyframes pulse {to {opacity:.35}}
-  #lineTabs {margin-top:8px;gap:1px;padding:3px;border-radius:11px}
-  #lineTabs button {font-size:16px;gap:3px;padding:0;min-height:44px;border-radius:8px}
-  #lineTabs i {width:6px;height:6px}
   #station {margin:7px 0 9px;gap:3px 5px}
   .name {gap:0}
   .name button:first-child {text-wrap:balance;font-size:24px;gap:2px}
@@ -270,8 +269,6 @@ select {padding:10px;width:144px}
 }
 @media(max-width:380px) {
   .wrap {width:calc(100% - 20px)}
-  #lineTabs button {font-size:15px}
-  #lineTabs i {width:4px;height:4px}
   .name button:first-child {font-size:20px}
   .actions button {padding:0 6px}
   article {padding:9px 11px}
@@ -301,8 +298,6 @@ select {padding:10px;width:144px}
 }
 
 @media(max-width:355px) {
-  #lineTabs button {font-size:14px;gap:2px}
-  #lineTabs small {font-size:10px}
   #walk svg {display:none}
   .name #favToggleBtn {width:38px}
   .meta {gap:4px}

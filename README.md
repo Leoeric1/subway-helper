@@ -16,4 +16,4 @@
 
 ## 部署（Cloudflare Pages）
 - 纯静态项目，无需构建命令（Build command 留空，Output directory 填 `/`）。
-- 绑定自定义域名 `subway.leohub.cc` 后即自动启用 HTTPS（手机端 GPS 定位必须通过 HTTPS 访问）。
+- 绑定自定义域名 `subway.leoeric.cc` 后即自动启用 HTTPS（公开免登录，手机端 GPS 定位必须通过 HTTPS 访问）。

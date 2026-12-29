@@ -421,7 +421,7 @@ function requestLocation() {
     () => {
       btn.textContent = '📍 获取定位找最近站';
       const tip = location.protocol === 'file:'
-        ? '本地 file:// 打开无法调用定位，部署到 HTTPS（如 subway.leohub.cc）后即可一键定位。'
+        ? '本地 file:// 打开无法调用定位，请通过 HTTPS 网址（https://subway.leoeric.cc）访问以开启定位。'
         : '定位未授权或超时，请允许浏览器定位权限，或直接点击下方线路图选站。';
       banner.innerHTML = `<span style="color:#fcd34d;">⚠️ ${tip}</span>`;
     },

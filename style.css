@@ -68,11 +68,12 @@ header button {background:var(--bg);width:38px}
 .dark #themeBtn svg:first-child {display:block}
 #lineTabs {display:grid;grid-template-columns:repeat(6,1fr);gap:5px;padding:5px;margin-top:22px;border-radius:15px;background:var(--paper);border:1px solid var(--edge-ui)}
 #lineTabs button {font-weight:600;font-size:15px;gap:8px}
+.quickPick {display:none}
+#lineTabs small {font-size:inherit}
 #lineTabs i {height:10px;width:10px;border-radius:50%}
 #lineTabs button[aria-pressed=true] {background:var(--ink);color:var(--paper)}
-#notice,#locBanner {margin-top:12px;color:var(--brand);background:var(--soft);border-radius:12px;padding:9px 14px}
-#locBanner button[aria-label] {margin-left:auto}
-.choices,#favBar {flex-wrap:wrap;gap:8px}
+#notice {margin-top:12px;color:var(--brand);background:var(--soft);border-radius:12px;padding:9px 14px}
+#favBar {flex-wrap:wrap;gap:8px}
 #station {display:grid;grid-template-columns:1fr auto;align-items:center;margin:20px 0 16px;gap:4px 12px}
 .name {gap:4px}
 .name button:first-child {font-size:31px;font-weight:700;letter-spacing:.015em;padding:0;white-space:normal;text-align:left}
@@ -120,49 +121,44 @@ article {padding:20px 23px 16px}
 .mapHead {padding:12px 22px}
 .mapHead h2 svg,#favorites h2 svg {color:var(--brand)}
 #trainCountPill {font-size:13px;color:var(--muted)}
-#demo {margin-left:auto;color:var(--brand);font-weight:600;background:var(--soft)}
-#demo svg {width:15px;fill:currentColor}
-.playing #demo {color:var(--paper);background:var(--brand)}
-.playing #trainCountPill {color:var(--brand);font-weight:bold}
 .mapFoot {padding:7px 14px 7px 22px;gap:2px}
 .mapFoot button {color:var(--muted)}
 #trackLegend {gap:20px;margin-right:auto;font-size:13px;font-weight:600;flex-wrap:wrap}
 #trackLegend span {display:flex;align-items:center;gap:5px}
 #trackLegend svg {color:var(--direction);stroke-width:2.7;width:22px}
 #trackLegend b,.car b {display:grid;place-items:center;width:18px;height:18px;background:#24364e;color:white;font-size:11px;border-radius:5px;border:1px solid #fff}
-#trainInfoBar {padding:5px 16px 5px 22px;display:flex;align-items:center;justify-content:space-between;background:var(--soft);color:var(--brand)}
+#trainInfoBar {white-space:pre-line;padding:5px 16px 5px 22px;display:flex;align-items:center;justify-content:space-between;background:var(--soft);color:var(--brand)}
 #trackScroll {overflow:auto;scrollbar-width:none;cursor:grab;user-select:none;-webkit-user-select:none;overscroll-behavior-x:contain}
 #trackScroll:active {cursor:grabbing}
 #trackScroll::-webkit-scrollbar {display:none}
 .trackStage {position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(var(--sky),var(--horizon) 48%)}
 #city {position:absolute;inset:0;pointer-events:none}
 #trackScroll {position:relative}
-#trackCanvas {position:relative;height:278px;overflow:hidden}
+#trackCanvas {position:relative;height:354px;overflow:hidden}
 .land,.viaduct {position:absolute;inset:0;pointer-events:none}
 .stop,.car {position:absolute;display:block;padding:0;min-height:0}
 .stop:hover,.car:hover {background:none}
-.stop {top:0;bottom:80px;width:116px;margin-left:-58px;cursor:pointer}
+.stop {top:0;height:240px;width:116px;margin-left:-58px;cursor:pointer}
 .stop:before {content:"";position:absolute;top:44px;bottom:16px;left:calc(50% - 1px);width:2px;background:var(--steel);opacity:.42;box-shadow:1px 0 #fff6}
-.stop span {position:absolute;top:16px;left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 11px;font-size:14px;font-weight:600;box-shadow:0 2px 4px #12304a26}
-.stop i {position:absolute;left:50%;top:182px;width:15px;height:15px;transform:translate(-50%,-50%) scaleY(.77);background:#fff;border:4px solid var(--line);border-radius:50%}
-.stop i.interchange {width:22px;border-radius:20px}
-.stop[aria-pressed=true] span {background:#006d61;color:white;font-size:16px;top:10px;padding:9px 13px;box-shadow:0 3px 0 #02473f}
+.stop span {position:absolute;top:26px;left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 11px;font-size:14px;font-weight:600;box-shadow:0 2px 4px #12304a26}
+.stop i {position:absolute;left:50%;top:224px;width:16px;height:16px;transform:translate(-50%,-50%);background:#fff;border:4px solid var(--line);border-radius:50%}
+.stop i.interchange {width:20px;height:20px}
+.stop[aria-pressed=true] span {background:#006d61;color:white;font-size:16px;top:20px;padding:9px 13px;box-shadow:0 3px 0 #02473f}
 .stop[aria-pressed=true] span:after {content:"";position:absolute;bottom:-6px;left:calc(50% - 6px);border:6px solid transparent;border-top:7px solid #006d61;border-bottom:none}
-.stop[aria-pressed=true] i {background:#00786b;border:3px solid white;outline:3px solid #00786b}
-.car {height:46px;width:92px;left:-46px;will-change:transform}
+.stop[aria-pressed=true] i {width:18px;height:18px;background:#00786b;border:3px solid white;box-shadow:0 0 0 3px #00786b}
+.car {height:46px;width:var(--car-width);left:calc(var(--car-width) / -2);will-change:transform}
 .land {opacity:.79}
 .dark .land {opacity:.89}
 .stars,.dark .swifts {display:none}
 .dark .stars {display:inline}
-.viaduct {top:34px}
-.viaduct {opacity:.9}
-.car svg {display:block;filter:drop-shadow(0 1.5px 1.5px #0e223d55);transition:transform .22s linear;width:100%;pointer-events:none;transform:scaleX(var(--length))}
-.car.up {top:119px;color:#026ae1}
-.car.down {top:173px;color:#ef620b}
-.car.reverse svg {transform:scaleX(calc(-1 * var(--length)))}
-.car b {position:absolute;left:50%;top:0;transform:translateX(-50%)}
+.viaduct {top:66px;opacity:.9}
+.car svg {display:block;filter:drop-shadow(0 1.5px 1.5px #0e223d55);width:100%;pointer-events:none}
+.car.up {top:151px;color:#026ae1}
+.car.down {top:237px;color:#ef620b}
+.car.reverse svg {transform:scaleX(-1)}
+.car b {position:absolute;left:50%;top:-10px;width:auto;min-width:18px;padding:0 3px;transform:translateX(-50%)}
 
-@media(prefers-reduced-motion: reduce) { .car,.car svg {transition:none} }
+.car.down b {top:calc(100% - 9px)}
 #favorites {padding:0 0 18px}
 #favorites h2 {flex:none;font-size:15px}
 .stationChoice {gap:7px;color:var(--ink);font-size:13px;padding:0 12px}
@@ -200,55 +196,73 @@ select {padding:10px;width:144px}
   h1 {font-size:17px;gap:7px}
   .subtitle,#periodTag {display:none}
   #clockTime {font-size:16px;margin:0 5px}
+  header button,.name button,.actions button,.mapFoot button,.stationChoice,dialog button,#results .stationChoice {min-height:44px}
+  header button,.name #favToggleBtn,#locBtn,.stepper button {width:44px;flex:none}
   header button {background:none}
-  #lineTabs {margin-top:12px;gap:1px;padding:3px;border-radius:11px}
-  #lineTabs button {font-size:13px;gap:3px;padding:0;min-height:36px;border-radius:8px}
+  #lineTabs {scroll-margin-top:8px}
+  #lineTabs small {font-size:11px;font-weight:500;margin-left:1px}
+  #lineTabs button span {font-variant-numeric:tabular-nums}
+  #lineTabs button[aria-pressed=true] {box-shadow:0 2px 5px #11253517}
+  .quickPick {margin-left:auto;display:inline-flex;color:var(--brand);font-weight:600;min-height:44px;padding:0 5px;gap:5px}
+  .quickPick svg {width:17px}
+  #picker,#settings {width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+  html:has(dialog[open]) {overflow:hidden}
+  dialog select {font-size:16px}
+  .search input {min-width:0}
+  #results .stationChoice,.stationChoice {font-size:14px}
+  #results h3 {font-size:14px}
+  #trainInfoBar {font-size:13px;padding:4px 8px 4px 13px}
+  #trainInfoBar button {min-height:44px;min-width:44px}
+  .stop {width:min(110px,32vw);margin-left:0;transform:translateX(-50%)}
+  .stop span {font-size:13px;padding:7px 8px}
+  #locBtn:disabled svg {animation:pulse .85s alternate infinite}
+  @keyframes pulse {to {opacity:.35}}
+  #lineTabs {margin-top:8px;gap:1px;padding:3px;border-radius:11px}
+  #lineTabs button {font-size:16px;gap:3px;padding:0;min-height:44px;border-radius:8px}
   #lineTabs i {width:6px;height:6px}
-  #station {margin:10px 0 12px;gap:3px 5px}
+  #station {margin:7px 0 9px;gap:3px 5px}
   .name {gap:0}
-  .name button:first-child {text-wrap:balance}
-  .name button:first-child {font-size:24px;gap:2px}
+  .name button:first-child {text-wrap:balance;font-size:24px;gap:2px}
+  .longName #stName {font-size:clamp(16px,5vw,24px)}
   .name button:first-child svg {width:18px}
   .name #favToggleBtn {padding:0 6px}
   .name #favToggleBtn svg {width:19px}
   .actions {grid-row:1;gap:5px}
   #walkSummary {white-space:normal;max-width:86px}
   .stop[aria-pressed=true] span {padding-inline:9px;font-size:15px}
-  .actions button {padding:0 9px;font-size:12px;gap:3px;min-height:37px}
-  .actions svg {width:16px}
-  #locBtn {width:38px}
+  .actions button {padding:0 9px;font-size:12px;gap:3px;min-height:44px}
+  .actions svg {width:17px}
   #locBtn svg {width:19px}
   #locBtn span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .meta {grid-column:1/-1;font-size:12px;gap:4px 7px}
   #stModeBadge {padding-left:7px}
-  #transferJumpWrap button {padding:0 7px}
-  #dirGrid {grid-template-columns:1fr;gap:10px}
+  #transferJumpWrap button {padding:0 9px;min-height:38px;font-size:13px}
+  #dirGrid {grid-template-columns:1fr;gap:8px}
   .sheet {border-radius:15px}
-  article {padding:12px 15px 11px}
-  .dirHead h2 {font-size:16px;gap:6px}
+  article {padding:10px 15px 9px}
+  .dirHead h2 {font-size:17px;gap:7px}
   .dirHead svg {width:23px;height:23px;padding:3px}
-  .terminus,.scheduled {font-size:12px}
-  .arrival {margin:5px 0 3px}
+  .terminus,.scheduled {font-size:13px}
+  .arrival {margin:3px 0 2px}
   .countdown {gap:3px}
-  .countdown b {font-size:36px}
-  .countdown small {font-size:13px}
-  .scheduled strong {font-size:20px}
-  .advice {font-size:13px;min-height:21px;gap:6px}
+  .countdown b {font-size:clamp(38px,10.8vw,46px)}
+  .countdown small {font-size:14px}
+  .scheduled strong {font-size:23px}
+  .advice {font-size:14px;min-height:22px;gap:6px}
   .advice:before {width:7px;height:7px}
-  .later {margin-top:7px;padding-top:7px;gap:10px}
-  .later b {font-size:13px;margin-right:1px}
-  #map {margin:10px 0 14px}
-  .mapHead {padding:9px 12px;gap:7px}
+  .later {font-size:13px;margin-top:5px;padding-top:5px;gap:6px 12px}
+  .later span {white-space:nowrap}
+  .later b {font-size:15px;margin-right:1px}
+  #map {margin:8px 0 14px}
+  .mapHead {padding:2px 10px 2px 13px;gap:7px}
   .mapHead h2 {font-size:16px;gap:6px}
   #trainCountPill {font-size:12px}
-  #demo {padding:0 8px;font-size:12px;min-height:34px;gap:4px}
   .mapFoot {padding:5px 10px}
   .mapFoot button {font-size:12px;padding:0 5px}
   .mapFoot button[aria-label] {display:none}
   #trackLegend {font-size:12px;gap:5px 10px}
   #trackLegend span {gap:3px}
   #trackLegend svg {width:17px}
-  .car {width:78px;left:-39px;margin-top:3px}
   #favorites {padding-bottom:14px}
   #favorites h2 {gap:6px;font-size:14px}
   .stationChoice {padding:0 9px}
@@ -256,12 +270,13 @@ select {padding:10px;width:144px}
 }
 @media(max-width:380px) {
   .wrap {width:calc(100% - 20px)}
-  #lineTabs button {font-size:12px}
+  #lineTabs button {font-size:15px}
   #lineTabs i {width:4px;height:4px}
   .name button:first-child {font-size:20px}
   .actions button {padding:0 6px}
-  article {padding:11px}
-  .later {gap:6px}
+  article {padding:9px 11px}
+  .later {gap:6px;font-size:12px}
+  .later b {font-size:14px}
   .mapHead h2 svg {display:none}
   .setting {font-size:13px;gap:4px}
   dialog {padding:14px}
@@ -279,19 +294,21 @@ select {padding:10px;width:144px}
 #walkHint {margin:8px 0 4px;font-size:12px}
 #syncOpen {font-size:13px}
 @media(max-width:390px) {
+  .longName #walk svg {display:none}
   .favTitle {gap:6px}
   .favTitle small {font-size:11px}
   #syncOpen {padding:0 4px;font-size:12px}
 }
-#demoSpeed {margin-left:auto;width:auto;padding:7px 4px;color:var(--brand);font-weight:600}
-.playing #demo {margin-left:0}
-@media(max-width:440px) {
- .playing .mapHead {gap:5px}
- .playing .mapHead h2 svg {display:none}
- .playing .mapHead h2 {font-size:14px}
- .playing #demoSpeed {font-size:12px}
- .playing #demo {padding:0 6px}
+
+@media(max-width:355px) {
+  #lineTabs button {font-size:14px;gap:2px}
+  #lineTabs small {font-size:10px}
+  #walk svg {display:none}
+  .name #favToggleBtn {width:38px}
+  .meta {gap:4px}
+  .stop span {font-size:12px;padding:7px 5px}
+  .stop[aria-pressed=true] span {font-size:14px;padding-inline:6px}
+  .dirHead h2 {font-size:16px}
+  .terminus {font-size:12px}
 }
-@media(max-width:360px) {
- .playing .mapHead h2 {display:none}
-}
+@media(prefers-reduced-motion:reduce) {#locBtn:disabled svg {animation:none}}

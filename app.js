@@ -417,6 +417,7 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
 }
 
 // 先加载成功再提交选站，连续点击时只采用最后一次操作。
+const phone = matchMedia('(max-width:760px)');
 let requestId = 0;
 function switchLine(id) { return jumpStation(id, state.stationIndex[id]); }
 async function jumpStation(id, idx) {
@@ -438,6 +439,10 @@ async function jumpStation(id, idx) {
   state.stationIndex[id] = idx;
   saveState();
   renderStation(changed);
+  // 从页面下方选站后，让新站的双向到站时间回到视野内。
+  if (phone.matches && $('station').getBoundingClientRect().top < 0) {
+    $('lineTabs').scrollIntoView({block:'start',behavior:motion()});
+  }
   return true;
 }
 
@@ -483,18 +488,16 @@ function setManualWalk(input) {
   tick();
 }
 function requestLocation() {
-  const btn = $('locBtn'), banner = $('locBanner');
+  const btn = $('locBtn');
   const label = btn.querySelector('span');
   const fail = () => {
     btn.disabled = false;
     label.textContent = '定位最近站';
-    banner.hidden = false;
-    banner.textContent = '定位未授权或超时，可点站名手动选择。';
+    notice('定位未授权或超时，可点站名手动选择。');
   };
   if (!navigator.geolocation) return fail();
   btn.disabled = true;
   label.textContent = '定位中…';
-  banner.hidden = true;
   const token = ++requestId;
   notice('');
   navigator.geolocation.getCurrentPosition(async pos => {
@@ -502,25 +505,17 @@ function requestLocation() {
     label.textContent = '重新定位';
     if (token !== requestId) return;
     const gcj = wgs84ToGcj02(pos.coords.latitude, pos.coords.longitude);
-    const candidates = [];
+    let best;
     LINES_INDEX.forEach(ln => {
       ln.stations.forEach((st, idx) => {
         const dist = haversineMeters(gcj.lat, gcj.lng, st.lat, st.lng);
-        candidates.push({ lineId: ln.id, shortName: ln.shortName, index: idx, name: st.name, dist });
+        if (!best || dist < best.dist) best = {lineId:ln.id, index:idx, dist};
       });
     });
-    candidates.sort((a, b) => a.dist - b.dist);
-    const nearby = candidates.slice(0,4);
-    const best = nearby[0];
     walkOrigin=gcj;
     walkExpiry=Date.now()+10*60*1000;
-    const success = await jumpStation(best.lineId,best.index);
-    if (!success) return;
-    banner.hidden = false;
-    banner.innerHTML = `<div class="row">附近车站 · 直线距离
-      <button aria-label="收起" onclick="this.parentElement.parentElement.hidden=true">${icon('close')}</button></div>
-      <div class="row choices">${nearby.map(c => stationButton(c.lineId,c.index,
-        c.dist > 1000 ? (c.dist/1000).toFixed(2)+' km' : Math.round(c.dist)+' m')).join('')}</div>`;
+    if (best) await jumpStation(best.lineId,best.index);
+    else notice('没有可定位的车站，请点站名手动选择。');
   }, () => {
     if (token === requestId) fail();
     else { btn.disabled = false; label.textContent = '定位最近站'; }
@@ -530,7 +525,7 @@ function requestLocation() {
 function renderLineTabs() {
   $('lineTabs').innerHTML = LINES_INDEX.map((ln,i) => `
     <button title="${ln.name} · 快捷键 ${i+1}" onclick="switchLine('${ln.id}')">
-      <i style="background:${ln.color}"></i>${ln.shortName}
+      <i style="background:${ln.color}"></i><span>${ln.id}<small>号线</small></span>
     </button>`).join('');
 }
 function stationButton(id,idx,extra='') {
@@ -543,7 +538,7 @@ function openPicker() {
   $('query').value = '';
   searchStations();
   $('picker').showModal();
-  $('query').focus();
+  if (!phone.matches) $('query').focus();
   $('results').scrollTop = 0;
 }
 $('results').addEventListener('click', e => {
@@ -620,6 +615,7 @@ function renderStation(rebuild) {
   root.style.setProperty('--line',meta.color);
   LINES_INDEX.forEach((ln,i) => $('lineTabs').children[i].setAttribute('aria-pressed',ln === meta));
   $('stName').textContent = station.name;
+  $('station').classList.toggle('longName',station.name.length >= 6);
   $('stLineBadge').textContent = meta.name;
   $('stModeBadge').textContent = meta.mode === 'exact' ? '时刻表' : '参数推算';
   const transfers = [], covered = new Set([meta.id]);
@@ -639,7 +635,6 @@ function renderStation(rebuild) {
   renderSettings();
   renderFavorites();
   if (rebuild) {
-    stopDemo();
     renderTrack();
     renderDirections();
   }
@@ -688,7 +683,9 @@ function renderArrival(dir, list) {
   setText(nums[0],String(Math.floor(seconds/60)));
   setText(nums[1],String(seconds%60).padStart(2,'0'));
   setText(card.querySelector('.scheduled strong'),fmtClock(first.arrMin));
-  setText(card.querySelector('.terminus'),[first.tag,first.terminal && '终点 '+first.terminal].filter(Boolean).join(' · '));
+  const end = card.querySelector('.terminus');
+  const duplicate = !current().isLoop && direction(dir).name === first.terminal;
+  setText(end,[first.tag,first.terminal && !(duplicate && phone.matches) && '终点 '+first.terminal].filter(Boolean).join(' · '));
   const walk=walkMinutes();
   advice.hidden=walk===null;
   if (walk!==null) {
@@ -721,21 +718,14 @@ function renderArrival(dir, list) {
   }
 }
 // 轨道：只更新位置和文字，不重建车站、列车及换乘控件。
-let gap, start, viewport, demoTimer, demoStart, demoBase, inspected, animationFrame;
-let demoSpeed = 60;
-function changeSpeed(value) {
-  const now = performance.now();
-  demoBase += (now-demoStart)*demoSpeed;
-  demoStart = now;
-  demoSpeed = Number(value);
-}
+let gap, start, viewport, carWidth, inspected, animationFrame;
 function moveCars(now) {
   animationFrame = 0;
   if (document.hidden) return;
   let moving = false;
   for (const el of cars.values()) {
     if (el.x === el.goal) continue;
-    const progress = reduced.matches ? 1 : Math.min(1,Math.max(0,(now-el.since)/el.duration));
+    const progress = reduced.matches ? 1 : Math.min(1,Math.max(0,(now-el.since)/1000));
     el.x = progress===1 ? el.goal : el.origin + (el.goal-el.origin)*progress;
     el.style.transform = 'translate3d('+el.x.toFixed(3)+'px,0,0)';
     moving ||= progress<1;
@@ -777,7 +767,9 @@ function observeTrack() {
 function renderTrack() {
   const meta = current(), canvas = $('trackCanvas');
   viewport = $('trackScroll').clientWidth;
-  gap = viewport < 540 ? 128 : 164;
+  gap = viewport < 540 ? Math.min(142,Math.floor((viewport-100)/2)) : 164;
+  carWidth = viewport < 540 ? 68 : 84;
+  canvas.style.setProperty('--car-width',carWidth+'px');
   const stops = [...meta.stations];
   // 环线在两端补上相邻站，首末站之间也能看到列车。
   if (meta.isLoop) {
@@ -788,6 +780,9 @@ function renderTrack() {
   start = pad + (meta.isLoop ? gap : 0);
   const width = pad*2 + (stops.length-1)*gap;
   canvas.style.width = width+'px';
+  cancelAnimationFrame(animationFrame);
+  animationFrame = 0;
+  inspect(null);
   cars.clear();
   if ($('city').clientWidth!==viewport || !$('city').firstElementChild ||
       $('city').firstElementChild.getAttribute('width')!==String(viewport)) {
@@ -818,6 +813,7 @@ function inspect(id) {
   if (id) {
     $('trainInfoBar').innerHTML = '<span></span><button aria-label="关闭" onclick="inspect(null)">'+icon('close')+'</button>';
     $('trainInfoBar').firstElementChild.textContent = cars.get(id).title;
+    if (phone.matches) $('trainInfoBar').scrollIntoView({block:'nearest',behavior:motion()});
   }
 }
 function placeCar(tr,id,pos) {
@@ -825,14 +821,16 @@ function placeCar(tr,id,pos) {
   if (!el) {
     el = document.createElement('button');
     el.className = 'car '+tr.dir+(direction(tr.dir).right?'':' reverse');
-    el.innerHTML = scene.carriage + (tr.kind==='full'?'':'<b>'+(tr.kind==='short'?'小':'快')+'</b>');
+    el.innerHTML = scene.carriage + '<b hidden></b>';
     el.onclick = () => inspect(inspected===el.id ? null : el.id);
     $('trainsLayer').append(el);
     cars.set(id,el);
   }
   el.id = id;
   el.position = pos;
-  el.style.setProperty('--length',tr.scale.toFixed(2));
+  const badge = el.lastElementChild;
+  badge.hidden = !tr.badge;
+  setText(badge,tr.badge);
   if (el.title !== tr.desc) {
     el.title = tr.desc;
     el.setAttribute('aria-label',tr.desc);
@@ -843,7 +841,6 @@ function placeCar(tr,id,pos) {
   el.goal = x;
   el.origin = el.x ?? x;
   el.since = performance.now();
-  el.duration = demoTimer ? 100 : 1000;
   if (reduced.matches || el.x===undefined || Math.abs(x-el.x)>gap*.55) {
     el.x = x;
     el.style.transform = 'translate3d('+x.toFixed(3)+'px,0,0)';
@@ -855,42 +852,45 @@ function placeCar(tr,id,pos) {
 function renderTrains(now) {
   const meta = current(), data = LINE_DATA_CACHE[state.lineId];
   const trains = data.mode === 'exact' ? computeExactTrains(meta,data,now) : computeModelTrains(meta,data,now);
-  // 密集班次只收短车身，不移动代表车次位置的中心点。
-  for (const dir of directions) {
-    const row = trains.filter(tr => tr.dir === dir).sort((a,b) => a.posIdx-b.posIdx);
-    row.forEach((tr,i) => {
-      const before = row[i-1]?.posIdx ?? -Infinity;
-      const after = row[i+1]?.posIdx ?? Infinity;
-      const spacing = Math.min(tr.posIdx-before, after-tr.posIdx)*gap;
-      tr.scale = Math.max(.48, Math.min(1,(spacing-6)/(viewport<=710 ? 78 : 92)));
-    });
-  }
   const n = meta.stations.length, active = new Set();
-  const show = (tr,id,pos) => {
-    active.add(id);
-    placeCar(tr,id,pos);
-  };
-  for (const tr of trains) {
-    // 跨首尾用不同节点承接，避免 CSS 在整条线路上反向插值。
-    const last = cars.get(tr.id);
-    if (last && Math.abs(last.position-tr.posIdx)>n/2) {
-      const wrap = cars.get(tr.id+'-wrap');
-      if (wrap) {
-        cars.set(tr.id,wrap);
-        cars.set(tr.id+'-wrap',last);
+  // 仅合并画面上放不下的同向车次，保留每班的详情和原始总数。
+  // 先补环线两端的相邻车次，让跨界的相邻列车也能一并判断。
+  for (const dir of directions) {
+    const row = [];
+    for (const tr of trains) {
+      if (tr.dir !== dir) continue;
+      const last = cars.get(tr.id);
+      if (last && Math.abs(last.position-tr.posIdx)>n/2) {
+        const wrap = cars.get(tr.id+'-wrap');
+        if (wrap) {
+          cars.set(tr.id,wrap);
+          cars.set(tr.id+'-wrap',last);
+        }
+      }
+      row.push(tr);
+      if (meta.isLoop && (tr.posIdx >= n-1.5 || tr.posIdx < .5)) {
+        row.push({...tr,id:tr.id+'-wrap',posIdx:tr.posIdx < .5 ? tr.posIdx+n : tr.posIdx-n});
       }
     }
-    show(tr,tr.id,tr.posIdx);
-    if (meta.isLoop && (tr.posIdx >= n-1.5 || tr.posIdx < 0.5)) {
-      show(tr,tr.id+'-wrap',tr.posIdx < 0.5 ? tr.posIdx+n : tr.posIdx-n);
+    row.sort((a,b)=>a.posIdx-b.posIdx);
+    for (let i=0; i<row.length;) {
+      const first = row[i++];
+      const group = [first];
+      while (i<row.length && (row[i].posIdx-first.posIdx)*gap < carWidth) {
+        group.push(row[i++]);
+      }
+      const desc = group.map(t=>t.desc).join('\n');
+      const badge = group.length>1 ? group.length+'列' :
+        first.kind==='short' ? '小' : first.kind==='express' ? '快' : '';
+      active.add(first.id);
+      placeCar({...first,desc,badge},first.id,first.posIdx);
     }
   }
   for (const [id,el] of cars) {
     if (!active.has(id)) { el.remove(); cars.delete(id); }
   }
   if (!cars.has(inspected) && inspected) inspect(null);
-  const label = demoTimer ? '演示 '+now.toTimeString().slice(0,5)
-    : trains.length ? '推算在途 '+trains.length+' 列' : '暂无在途列车';
+  const label = trains.length ? '推算在途 '+trains.length+' 列' : '暂无在途列车';
   setText($('trainCountPill'),label);
 }
 
@@ -906,48 +906,11 @@ function tick() {
   if (!data || !$('up')) return;
   if (walkOrigin && Date.now()>=walkExpiry) {
     walkOrigin=null;
-    $('locBanner').hidden=true;
     renderSettings();
   }
   const next = data.mode === 'exact' ? computeExactNext : computeModelNext;
   for (const dir of directions) renderArrival(dir,next(meta,data,selected(),dir,now));
-  if (!demoTimer) renderTrains(now);
-}
-
-function stopDemo() {
-  clearInterval(demoTimer);
-  cancelAnimationFrame(animationFrame);
-  animationFrame = 0;
-  $('demoSpeed').hidden = true;
-  demoTimer = null;
-  inspect(null);
-  $('map').classList.remove('playing');
-  $('demo').innerHTML = icon('play')+'动画演示';
-  for (const el of cars.values()) el.remove();
-  cars.clear();
-}
-function toggleDemo() {
-  if (demoTimer) {
-    stopDemo();
-    tick();
-    return;
-  }
-  if (!current()) return;
-  stopDemo();
-  $('map').classList.add('playing');
-  $('demo').innerHTML = icon('stop')+'结束演示';
-  const base = beijingNow();
-  base.setHours(8,0,0,0);
-  $('demoSpeed').hidden = false;
-  demoBase = base.getTime();
-  const started = demoStart = performance.now();
-  demoTimer = setInterval(() => {
-    if (document.hidden) return;
-    const elapsed = performance.now()-demoStart;
-    if (performance.now()-started >= 120000) return toggleDemo();
-    renderTrains(new Date(demoBase+elapsed*demoSpeed));
-  },100);
-  renderTrains(base);
+  renderTrains(now);
 }
 
 init();

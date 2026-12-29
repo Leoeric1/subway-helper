@@ -100,7 +100,7 @@ const scene = (() => {
     const middle = blockData.filter(([x])=>Math.abs(x)<width/2+40)
       .map(([x,y,w,k])=>tower(x*(mobile ? .78:1),y,w*(mobile ? .82:1),k)).join('');
     const sunX=mobile?-110:-245;
-    return `<svg class="land" width="${width}" height="278" viewBox="${-width/2} 0 ${width} 278" aria-hidden="true">
+    return `<svg class="land" width="${width}" height="354" viewBox="${-width/2} -32 ${width} 354" aria-hidden="true">
       <defs>
         <linearGradient id="facade" x2=".16" y2="1">
           <stop stop-color="var(--city1)"/><stop offset="1" stop-color="var(--city0)"/>
@@ -192,16 +192,16 @@ const scene = (() => {
         const tree=[2,3,9].includes(i%15) ? 'poplar':'elm';
         return `<use href="#${tree}" transform="translate(${i*19-590+i*7%9} 151) scale(${i%2?-h:h} ${h})" color="var(--leaf${(i*7%11)%3})"/>`;
       })}
-      <path d="M-600 179H600v100H-600Z" fill="var(--ground)"/>
-      <path d="M-600 236H600v28H-600Z" fill="var(--road)"/>
-      <path d="M-600 236H600M-600 264H600" stroke="var(--shine)" stroke-width="2"/>
-      <path d="M-600 251H600" stroke="var(--glass)" stroke-width="1.5" stroke-dasharray="20 12"/>
-      ${repeat(67,i=>`<use href="#elm" transform="translate(${i*18-600+i*13%9} 287) scale(${(i%2?-1:1)*(.54+i*23%50/100)} ${.38+(i*7+i*i*3)%45/100})" color="var(--leaf${i%3})"/>`)}
+      <path d="M-600 179H600v144H-600Z" fill="var(--ground)"/>
+      <path d="M-600 268H600v28H-600Z" fill="var(--road)"/>
+      <path d="M-600 268H600M-600 296H600" stroke="var(--shine)" stroke-width="2"/>
+      <path d="M-600 283H600" stroke="var(--glass)" stroke-width="1.5" stroke-dasharray="20 12"/>
+      ${repeat(67,i=>`<use href="#elm" transform="translate(${i*18-600+i*13%9} 331) scale(${(i%2?-1:1)*(.54+i*23%50/100)} ${.38+(i*7+i*i*3)%45/100})" color="var(--leaf${i%3})"/>`)}
     </svg>`;
   }
 
   function bridge(width,gap,start,count) {
-    return `<svg aria-hidden="true" class="viaduct" width="${width}" height="244">
+    return `<svg aria-hidden="true" class="viaduct" width="${width}" height="288">
       <defs>
         <pattern id="ties" width="11" height="22" patternUnits="userSpaceOnUse">
           <path d="M2 0h3L0 22h-3ZM13 0h3l-5 22H8Z" fill="var(--tie)"/>
@@ -212,46 +212,53 @@ const scene = (() => {
           <path d="M0 5h${width}M0 16h${width}" stroke="var(--steel)" stroke-width="4"/>
           <path d="M0 4h${width}M0 15h${width}" stroke="#d7e5e5" stroke-width="1.4"/>
         </g>
-        <g id="support">
+        <g id="support" transform="translate(0 32)">
           <path d="M-12 223l16-8h65l-16 8Z" fill="#18314b" opacity=".15"/>
           <path d="M-22 190h44l-14 14v19H-9v-19Z" fill="var(--concrete)"/>
           <path d="M8 223v-19l14-14h12l-14 14v14Z" fill="var(--shade)"/>
         </g>
       </defs>
       ${repeat(count*2-1,i=>`<use href="#support" x="${start+i*gap/2}"/>`)}
-      <path d="M0 106h${width}v92H0Z" fill="var(--concrete)"/>
-      <path d="M0 109h${width}v73H0Z" fill="var(--shade)"/>
-      <use href="#rails" y="110"/><use href="#rails" y="164"/>
-      <path d="M0 188h${width}" stroke="var(--edge)" stroke-width="4"/>
-      <path d="M0 196h${width}" stroke="var(--shade)" stroke-width="5"/>
-      <path d="M0 158h${width}v5H0Z" fill="var(--steel)"/>
-      <path d="M0 135h${width}v24H0Z" fill="var(--platform)"/>
-      <path d="M0 138h${width}M0 156h${width}" stroke="#e3ae52" opacity=".72" stroke-width="1.5"/>
-      <path d="M0 148h${width}" stroke="var(--line)" stroke-width="3"/>
+      <path d="M0 106h${width}v124H0Z" fill="var(--concrete)"/>
+      <path d="M0 109h${width}v105H0Z" fill="var(--shade)"/>
+      <use href="#rails" y="110"/><use href="#rails" y="196"/>
+      <path d="M0 220h${width}" stroke="var(--edge)" stroke-width="4"/>
+      <path d="M0 228h${width}" stroke="var(--shade)" stroke-width="5"/>
+      <path d="M0 181h${width}v5H0Z" fill="var(--steel)"/>
+      <path d="M0 135h${width}v46H0Z" fill="var(--platform)"/>
+      <path d="M0 138h${width}M0 178h${width}" stroke="#e3ae52" opacity=".72" stroke-width="1.5"/>
+      <path d="M0 158h${width}" stroke="var(--line)" stroke-width="3"/>
     </svg>`;
   }
 
-  // 同一车型按方向翻转。顶盖、挡风玻璃、车门及轮组分别绘制。
-  const carriage = `<svg viewBox="0 0 110 40" aria-hidden="true">
-    <ellipse cx="55" cy="34" rx="53" ry="5" fill="#142235" opacity=".26"/>
-    <path d="M4 26h97v6l-6 3H10Z" fill="#22384a"/>
-    <path d="M10 3h83q7 0 11 9l5 12-8 7H2V12Z" fill="#b4c9d5"/>
-    <path d="M10 3h81q6 0 9 4l-9 5H1Z" fill="#f5fcff"/>
-    <path d="M17 5h25l-4 4H13ZM63 5h19l-4 4H59Z" fill="#c6d5de"/>
-    <path d="M1 11h88q7 0 10 9l3 10Q101 33 94 33H1Z" fill="#edf4f8"/>
-    <path d="M1 12h87q6 0 10 10H1Z" fill="#183447"/>
-    <path d="M89 12l11-5q6 5 8 14l-10 3Z" fill="#102738"/>
-    <path d="M94 13l6-4 3 4-6 6Z" fill="#668fa0"/>
-    <path d="M1 23H98l10-3 1 5-10 3H1Z" fill="currentColor"/>
-    <path d="M4 14h80v6H4Z" fill="#618797"/>
-    ${repeat(2,i=>`<g transform="translate(${i*44} 0)">
-      <path d="M12 14v6M34 14v6" stroke="#183447" stroke-width="2"/>
-      <path d="M15 11h16v21H15Z" fill="#b5cbd7" stroke="#7896a5" stroke-width=".65"/>
-      <path d="M17 13h5v9h-5ZM24 13h5v9h-5Z" fill="#203e53"/>
-      <path d="M15 23h16v5H15Z" fill="currentColor"/>
+  // 两端都是驾驶室，车头为白灯，车尾为红灯。反向运行时整车镜像。
+  const carriage = `<svg viewBox="0 0 116 42" aria-hidden="true">
+    <ellipse cx="58" cy="36" rx="54" ry="4" fill="#142235" opacity=".24"/>
+    <path d="M10 29h96l-7 7H17Z" fill="#273f51"/>
+    ${repeat(4,i=>`<g transform="translate(${[20,46,70,96][i]} 35)">
+      <circle r="3.4" fill="#142738"/><circle r="1.6" fill="#849aa6"/>
     </g>`)}
-    <path d="M47 7v25h5V4Z" fill="#304755"/>
-    <path d="M101 26l6-2" stroke="#fff8bd" stroke-width="3"/>
+    <path d="M2 23L9 10Q13 3 20 3H96Q103 3 107 10L114 23Q116 28 110 31L103 34H13L6 31Q0 28 2 23Z" fill="#eaf3f7" stroke="#678899" stroke-width="1"/>
+    <path d="M9 11Q14 3 21 3H95Q102 3 107 11Z" fill="#fbfeff"/>
+    <path d="M17 9l4-4h24l-3 4ZM71 9l3-4h22l4 4Z" fill="#b5cbd6"/>
+    <path d="M23 6h18m35 0h17" stroke="#8199a5"/>
+    <path d="M8 12h100l6 11-12 2H14L2 23Z" fill="#18364e"/>
+    <path d="M2 23l11 1h90l11-1v5l-10 2H12L2 28Z" fill="currentColor"/>
+    <path d="M7 30l8 2h86l8-2-6 4H13Z" fill="#aec5d0"/>
+    ${repeat(2,i=>`<g transform="${i?'translate(116 0) scale(-1 1)':'translate(0 0)'}">
+      <path d="M2 23L10 9l9 3-5 12Z" fill="#0e263a"/>
+      <path d="M5 21l6-10 5 2-4 8Z" fill="#53778d"/>
+      <path d="M6 20l5-9 2 1-6 9Z" fill="#a1c5d7"/>
+      <path d="M19 14h8v8H16Zm23 0h11v8H42Z" fill="#688da1"/>
+      <path d="M28 12h13v21H28Z" fill="#cfdee5" stroke="#7892a3" stroke-width=".7"/>
+      <path d="M30 14h4v8h-4Zm5 0h4v8h-4Z" fill="#1e394f"/>
+      <path d="M28 24h13v6H28Z" fill="currentColor"/>
+      <path d="M34.5 12v21" stroke="#476677" stroke-width=".65"/>
+      <path d="M4 26l5 1" stroke="#172e3e" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M4 26l5 1" stroke="${i?'#fffac1':'#ff5654'}" stroke-width="2.6" stroke-linecap="round"/>
+    </g>`)}
+    <path d="M55 9l3-6h3v31h-6Z" fill="#324959"/>
+    <path d="M57 11v22M59 11v22" stroke="#617a89" stroke-width=".8"/>
   </svg>`;
   return { landscape, bridge, carriage };
 })();

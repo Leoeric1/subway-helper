@@ -1,0 +1,8 @@
+/
+  Cache-Control: no-cache, must-revalidate
+/app.js
+  Cache-Control: no-cache, must-revalidate
+/style.css
+  Cache-Control: no-cache, must-revalidate
+/scene.js
+  Cache-Control: no-cache, must-revalidate

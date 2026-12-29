@@ -4,8 +4,10 @@
   --edge-ui:#dce5e8; --tint:#e9f1f2; --brand:#006d61; --soft:#e0f4ef;
   --blue:#1169c3; --orange:#bb5109; --gold:#df9000;
   --go:#097355; --hurry:#916000; --miss:#bc4237;
-  --sky:#d8f1fc; --horizon:#fffae9; --cloud:#f8fcff; --sun:#ffe3a0;
-  --city0:#bbd5df; --city1:#c7e0e5; --landmark:#99bdce; --hill:#d0e9e8;
+  --sky:#cdeafe; --horizon:#fff4e3; --cloud:#fff; --sun:#ffdb92;
+  --city0:#ccdee2; --city1:#a1c1d0; --landmark:#789db5; --hill:#bfd9e6;
+  --shine:#f5fdff; --facet:#7799b0; --lit:#f4faffc4; --crown:#ffdea0;
+  --pillar:#b78472; --roof:#6188a2; --goldRoof:#d49a54;
   --glass:#ffffff85; --ground:#b0d3bb; --road:#bbcccb;
   --leaf0:#6db69a; --leaf1:#8ecba4; --leaf2:#51a78e; --trunk:#487a74;
   --concrete:#c4d2da; --shade:#8ba3b2; --bed:#9cb1bd; --tie:#748b9b;
@@ -17,8 +19,10 @@
   --edge-ui:#304350; --tint:#243847; --brand:#63dfc7; --soft:#143f40;
   --blue:#71baff; --orange:#ffab6c; --gold:#ffca56;
   --go:#70dfaf; --hurry:#ffcf6d; --miss:#ff9a87;
-  --sky:#162a4b; --horizon:#675674; --cloud:#314369; --sun:#f4edcc;
-  --city0:#294365; --city1:#395474; --landmark:#1d3658; --hill:#425378;
+  --sky:#122442; --horizon:#957d96; --cloud:#425276; --sun:#fff0c5;
+  --city0:#4c6480; --city1:#30486a; --landmark:#243b61; --hill:#516185;
+  --shine:#8caac7; --facet:#122e4e; --lit:#ffdb9fcc; --crown:#ffcf89;
+  --pillar:#965d50; --roof:#1d3858; --goldRoof:#ffd490;
   --glass:#ffd99999; --ground:#1c4246; --road:#294356;
   --leaf0:#1b5956; --leaf1:#24675f; --leaf2:#153d43; --trunk:#1e353c;
   --concrete:#74899c; --shade:#33475e; --bed:#5c7385; --tie:#435967;
@@ -130,25 +134,31 @@ article {padding:20px 23px 16px}
 #trackScroll {overflow:auto;scrollbar-width:none;cursor:grab;user-select:none;-webkit-user-select:none;overscroll-behavior-x:contain}
 #trackScroll:active {cursor:grabbing}
 #trackScroll::-webkit-scrollbar {display:none}
-#trackCanvas {position:relative;height:244px;overflow:hidden;background:linear-gradient(var(--sky),var(--horizon) 65%)}
+.trackStage {position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(var(--sky),var(--horizon) 48%)}
+#city {position:absolute;inset:0;pointer-events:none}
+#trackScroll {position:relative}
+#trackCanvas {position:relative;height:278px;overflow:hidden}
 .land,.viaduct {position:absolute;inset:0;pointer-events:none}
 .stop,.car {position:absolute;display:block;padding:0;min-height:0}
 .stop:hover,.car:hover {background:none}
 .stop {top:0;bottom:80px;width:116px;margin-left:-58px;cursor:pointer}
-.stop:before {content:"";position:absolute;top:44px;bottom:16px;left:calc(50% - 1px);width:2px;background:var(--steel);opacity:.5;box-shadow:1px 0 #fff6}
+.stop:before {content:"";position:absolute;top:44px;bottom:16px;left:calc(50% - 1px);width:2px;background:var(--steel);opacity:.42;box-shadow:1px 0 #fff6}
 .stop span {position:absolute;top:16px;left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 11px;font-size:14px;font-weight:600;box-shadow:0 2px 4px #12304a26}
-.stop i {position:absolute;left:50%;top:148px;width:15px;height:15px;transform:translate(-50%,-50%) scaleY(.77);background:#fff;border:4px solid var(--line);border-radius:50%}
+.stop i {position:absolute;left:50%;top:182px;width:15px;height:15px;transform:translate(-50%,-50%) scaleY(.77);background:#fff;border:4px solid var(--line);border-radius:50%}
 .stop i.interchange {width:22px;border-radius:20px}
 .stop[aria-pressed=true] span {background:#006d61;color:white;font-size:16px;top:10px;padding:9px 13px;box-shadow:0 3px 0 #02473f}
 .stop[aria-pressed=true] span:after {content:"";position:absolute;bottom:-6px;left:calc(50% - 6px);border:6px solid transparent;border-top:7px solid #006d61;border-bottom:none}
 .stop[aria-pressed=true] i {background:#00786b;border:3px solid white;outline:3px solid #00786b}
 .car {height:46px;width:92px;left:-46px;will-change:transform}
-.land {opacity:.61}
-.dark .land {opacity:.7}
+.land {opacity:.79}
+.dark .land {opacity:.89}
+.stars,.dark .swifts {display:none}
+.dark .stars {display:inline}
+.viaduct {top:34px}
 .viaduct {opacity:.9}
 .car svg {display:block;filter:drop-shadow(0 1.5px 1.5px #0e223d55);transition:transform .22s linear;width:100%;pointer-events:none;transform:scaleX(var(--length))}
-.car.up {top:85px;color:#026ae1}
-.car.down {top:139px;color:#ef620b}
+.car.up {top:119px;color:#026ae1}
+.car.down {top:173px;color:#ef620b}
 .car.reverse svg {transform:scaleX(calc(-1 * var(--length)))}
 .car b {position:absolute;left:50%;top:0;transform:translateX(-50%)}
 

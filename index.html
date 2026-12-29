@@ -10,7 +10,7 @@
   <script>
     try { document.documentElement.dataset.theme = localStorage.getItem('subway-theme') || 'auto'; } catch {}
   </script>
-  <link rel="stylesheet" href="./style.css?v=shared2">
+  <link rel="stylesheet" href="./style.css?v=panorama1">
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
@@ -69,8 +69,11 @@
       </select>
       <button id="demo" onclick="toggleDemo()"><svg aria-hidden="true" class="icon"><use href="#i-play"/></svg>动画演示</button>
     </div>
-    <div id="trackScroll" tabindex="0" aria-label="左右滑动浏览车站，点击列车查看区间">
-      <div id="trackCanvas"></div>
+    <div class="trackStage">
+      <div id="city" aria-hidden="true"></div>
+      <div id="trackScroll" tabindex="0" aria-label="左右滑动浏览车站，点击列车查看区间">
+        <div id="trackCanvas"></div>
+      </div>
     </div>
     <div class="mapFoot row">
       <div id="trackLegend" class="row"></div>
@@ -124,8 +127,8 @@
   <label class="search row"><svg aria-hidden="true" class="icon"><use href="#i-search"/></svg><input type="search" placeholder="搜索 6 条线的车站" aria-label="搜索站名" id="query" oninput="searchStations()"></label>
   <div id="results"></div>
 </dialog>
-<script src="./scene.js?v=shared2"></script>
-<script src="./favorites.js?v=shared2"></script>
-<script src="./app.js?v=shared2"></script>
+<script src="./scene.js?v=panorama1"></script>
+<script src="./favorites.js?v=panorama1"></script>
+<script src="./app.js?v=panorama1"></script>
 </body>
 </html>

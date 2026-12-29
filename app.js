@@ -789,7 +789,11 @@ function renderTrack() {
   const width = pad*2 + (stops.length-1)*gap;
   canvas.style.width = width+'px';
   cars.clear();
-  canvas.innerHTML = scene.landscape(width) + scene.bridge(width,gap,pad,stops.length) +
+  if ($('city').clientWidth!==viewport || !$('city').firstElementChild ||
+      $('city').firstElementChild.getAttribute('width')!==String(viewport)) {
+    $('city').innerHTML = scene.landscape(viewport,gap);
+  }
+  canvas.innerHTML = scene.bridge(width,gap,pad,stops.length) +
     stops.map((st,i) => {
       const idx = meta.stations.indexOf(st);
       return `<button class="stop" data-index="${idx}" style="left:${pad+i*gap}px"

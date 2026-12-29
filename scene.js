@@ -1,50 +1,202 @@
-// 横向正投影场景。远景独立平铺，车站和列车共享站距与原点。
+// 天际线按视口居中构图。城市与轨道分层，横向滑动时保持城市远景稳定。
 const scene = (() => {
   const repeat = (n, draw) => Array.from({length:n}, (_,i) => draw(i)).join('');
-  const trees = repeat(28, i => {
-    const x = 32*i + (i%3)*5, h = 10 + i*23%19;
-    return `<g transform="translate(${x} 0)"><path d="M0 0v-30" stroke="var(--trunk)" stroke-width="3"/>
-      <ellipse cy="-${h}" rx="${h*.72}" ry="${h}" fill="var(--leaf${i%3})"/>
-      <ellipse cx="-4" cy="-${h*1.25}" rx="${h*.42}" ry="${h*.66}" fill="#fff" opacity=".10"/></g>`;
-  });
-  const blocks = repeat(36,i => {
-    const h = 32 + i*71%58, w = 21 + i*53%23;
-    return `<g transform="translate(${i*25} ${154-h})">
-      <path d="M0 0h${w}v${h}H0Z" fill="var(--city${i%2})"/>
-      <path d="M0 0h9v${h}H0Z" fill="#fff" opacity=".19"/>
-      <path d="M13 6h${w-17}v${h-7}H13Z" fill="url(#windows)"/></g>`;
-  });
-  function landscape(width) {
-    return `<svg class="land" aria-hidden="true" width="${width}" height="244">
+
+  // 写字楼：玻璃立面、背光面、幕墙龙骨、楼顶机房。
+  function tower(x,y,w,kind=0) {
+    const side = Math.round(w*.29), h = 145-y;
+    const crown = kind===1 ? 'M0 0L'+w+' -7V'+h+'H0Z'
+      : kind===2 ? `M0 0h${w*.22}v-5h${w*.56}v5H${w}v${h}H0Z`
+      : `M0 0h${w}v${h}H0Z`;
+    return `<g transform="translate(${x} ${y})">
+      ${kind===0 ? `<path d="M4 1v-4h${w*.46}v4" fill="var(--city1)"/>` : ''}
+      <path d="${crown}" fill="url(#facade)"/>
+      <path d="${crown}" fill="url(#${['office','louvers','ribs'][kind]})"/>
+      <path d="M0 0h${side}v${h}H0Z" fill="var(--facet)" opacity=".3"/>
+      <path d="M${side} 0v${h}M${w-2} 0v${h}" stroke="var(--shine)" stroke-width=".8"/>
+    </g>`;
+  }
+
+  // 中国尊：收腰轮廓、顶冠与沿曲面收束的竖向分格。
+  function zun() {
+    const shape='M-20 127Q-7 48 -16 8Q0 0 16 8Q7 48 20 127Z';
+    return `<g>
+      <path d="${shape}" fill="url(#zunFace)"/>
+      <path d="${shape}" fill="url(#louvers)" opacity=".6"/>
+      <path d="M-16 8Q-7 48 -20 127H-8Q-2 54 -7 9Z" fill="var(--facet)" opacity=".4"/>
+      <path d="M7 9Q2 68 9 127H19Q7 54 16 8Z" fill="var(--shine)" opacity=".4"/>
+      <g fill="none" stroke="var(--shine)" stroke-width=".67">
+        ${repeat(11,i=>{const x=i-5;return `<path d="M${3*x} 9 Q${1.4*x} 54 ${3.8*x} 126"/>`;})}
+        <path d="M-16 8Q0 15 16 8M-14 14Q0 20 14 14M-13 38q13 3 26 0M-13 71h26M-16 97h32"/>
+      </g>
+      <path d="M-16 8Q0 0 16 8Q0 13 -16 8Z" fill="var(--city0)" stroke="var(--shine)" stroke-width=".9"/>
+      <path d="M-11 8Q0 4 11 8Q0 10 -11 8Z" fill="var(--facet)" opacity=".5"/>
+      <path d="M-14 17Q0 22 14 17" stroke="var(--crown)" stroke-width="1.6" fill="none"/>
+    </g>`;
+  }
+
+  // 央视总部：两座斜塔、折转悬挑和连续斜交网格。
+  function cctv() {
+    const face='M-47 16L-13 6 43 31 26 104H3L19 45 -24 27 -6 104H-29Z';
+    return `<g stroke-linejoin="round">
+      <path d="M-47 16L-13 6 43 31 11 38Z" fill="var(--city0)"/>
+      <path d="M-25 22L23 40 17 54 -20 36Z" fill="var(--facet)" opacity=".85"/>
+      <path d="M23 41L43 31 26 104H3Z" fill="url(#facade)"/>
+      <path d="${face}" fill="url(#steelFace)"/>
+      <path d="M-47 16L-24 27 -6 104H-29Z M19 45L27 41 11 104H3Z" fill="var(--facet)" opacity=".45"/>
+      <path d="M-47 16L-13 6 43 31 20 36Z" fill="var(--shine)" opacity=".45"/>
+      <path d="${face}" fill="url(#diamond)" stroke="var(--shine)" stroke-width=".9"/>
+      <path d="M-47 16L20 36 43 31M20 36L3 104M-27 22L-7 102M27 42L11 104" fill="none" stroke="var(--shine)" stroke-width=".9"/>
+    </g>`;
+  }
+
+  // 祈年殿三层攒尖顶。屋脊、斗拱、红柱和白石台基分别绘制。
+  function temple() {
+    const roof = `<path d="M-51 18Q-22 16 0 0Q22 16 51 18L42 22H-42Z" fill="var(--roof)"/>
+      <g stroke="var(--shine)" stroke-width=".85" opacity=".75" fill="none">
+        ${repeat(13,i=>`<path d="M${(i-6)*1.2} 5Q${(i-6)*4.5} 16 ${(i-6)*7.5} 19"/>`)}
+      </g>
+      <path d="M-51 17Q-47 21 -35 20H35Q47 21 51 17" fill="none" stroke="var(--crown)" stroke-width="1.7"/>
+      <path d="M-39 22h78v5h-78Z" fill="var(--facet)"/>
+      <path d="M-36 24h72" stroke="var(--crown)" stroke-dasharray="2 3"/>`;
+    return `<g>
+      <path d="M-36 29h72v44h-72Z" fill="var(--pillar)"/>
+      ${repeat(10,i=>`<path d="M${-32+i*7} 40v34" stroke="var(--shade)" stroke-width="3"/>`)}
+      <g transform="translate(0 32)">${roof}</g>
+      <g transform="translate(0 17) scale(.83)">${roof}</g>
+      <g transform="scale(.65 .95)">${roof}</g>
+      <path d="M0 -8V2" stroke="var(--goldRoof)" stroke-width="2"/><circle cy="-3" r="3" fill="var(--goldRoof)"/>
+      ${repeat(3,i=>`<path d="M${-44-i*6} ${73+i*5}h${88+i*12}" stroke="var(--city0)" stroke-width="5"/>
+        <path d="M${-44-i*6} ${71+i*5}h${88+i*12}" stroke="var(--shine)" stroke-width="2" stroke-dasharray="1.5 2"/>`)}
+    </g>`;
+  }
+
+  // 望京 SOHO 的三道弧面，层线随体量收进。
+  function soho() {
+    return [[-47,31,.64],[36,18,.8],[-4,0,1]].map(([x,y,k])=>`
+      <g transform="translate(${x} ${y}) scale(${k})">
+        <path d="M-45 90Q-42 60 -15 18Q-1 -4 11 3Q38 26 44 90Z" fill="url(#steelFace)"/>
+        ${repeat(20,i=>{
+          const t=(i+1)/20, w=43*Math.sqrt(t), z=4+t*86;
+          return `<path d="M${2-w} ${z} q${w} ${5*t} ${2*w} -1" fill="none" stroke="var(--shine)" stroke-width="1.6"/>`;
+        })}
+        <path d="M11 4Q21 26 19 90H44Q38 26 11 4" fill="var(--facet)" opacity=".24"/>
+      </g>`).join('');
+  }
+
+  function landscape(width,gap) {
+    const mobile = width<540;
+    const anchor = gap/2;
+    // 全景仅绘制一份，最高点置于站名间隙，中间为选中站牌留白。
+    const blockData=[
+      [-598,90,22,1],[-571,73,22,2],[-540,94,18,0],[-509,101,28,1],
+      [-347,95,18,2],[-322,81,30,0],[-287,72,20,1],[-263,96,19,2],
+      [-211,88,26,1],[-180,72,24,0],[-156,91,16,2],
+      [-33,82,16,2],[-11,94,21,0],[8,80,18,1],[29,56,23,2],
+      [112,71,21,1],[130,61,23,0],[158,81,17,2],[178,93,26,1],[208,109,19,1],
+      [269,89,25,0],[304,71,16,2],[324,97,25,1],
+      [481,93,21,1],[518,72,26,0],[540,85,24,2],[568,69,19,0]
+    ];
+    const middle = blockData.filter(([x])=>Math.abs(x)<width/2+40)
+      .map(([x,y,w,k])=>tower(x*(mobile ? .78:1),y,w*(mobile ? .82:1),k)).join('');
+    const sunX=mobile?-110:-245;
+    return `<svg class="land" width="${width}" height="278" viewBox="${-width/2} 0 ${width} 278" aria-hidden="true">
       <defs>
-        <pattern id="windows" width="6" height="7" patternUnits="userSpaceOnUse">
-          <path d="M0 1h3v3H0Z" fill="var(--glass)"/>
+        <linearGradient id="facade" x2=".16" y2="1">
+          <stop stop-color="var(--city1)"/><stop offset="1" stop-color="var(--city0)"/>
+        </linearGradient>
+        <linearGradient id="steelFace" x2=".9" y2=".4">
+          <stop stop-color="var(--landmark)"/><stop offset=".6" stop-color="var(--city1)"/>
+          <stop offset="1" stop-color="var(--facet)"/>
+        </linearGradient>
+        <linearGradient id="zunFace">
+          <stop stop-color="var(--facet)"/><stop offset=".34" stop-color="var(--landmark)"/>
+          <stop offset=".72" stop-color="var(--city1)"/><stop offset="1" stop-color="var(--landmark)"/>
+        </linearGradient>
+        <linearGradient id="mist" x2="0" y2="1">
+          <stop stop-color="var(--horizon)" stop-opacity="0"/><stop offset="1" stop-color="var(--horizon)" stop-opacity=".55"/>
+        </linearGradient>
+        <radialGradient id="halo"><stop stop-color="var(--sun)" stop-opacity=".55"/><stop offset="1" stop-color="var(--sun)" stop-opacity="0"/></radialGradient>
+        <pattern id="diamond" width="12" height="14" patternUnits="userSpaceOnUse" patternTransform="skewX(-9)">
+          <path d="M0 0L12 14M12 0L0 14" fill="none" stroke="var(--shine)" stroke-width=".85"/>
         </pattern>
-        <g id="grove">${trees}</g>
-        <g id="cloud" fill="var(--cloud)"><path d="M0 0q2-8 15-7q4-13 21-9q6-21 27-17q18 3 19 20q17-5 25 8q15-1 20 5Z"/></g>
-        <pattern id="skyline" width="896" height="244" patternUnits="userSpaceOnUse">
-          <circle cx="708" cy="54" r="23" fill="var(--sun)"/>
-          <use href="#cloud" transform="translate(48 58) scale(.8)"/>
-          <use href="#cloud" transform="translate(618 72) scale(.65)"/>
-          <use href="#cloud" transform="translate(368 35) scale(.48)"/>
-          <path d="M0 91L90 56l80 36 120-29 123 31 169-38 61 36 125-29 128 28v65H0Z" fill="var(--hill)"/>
-          ${blocks}
-          <g fill="var(--landmark)">
-            <path d="M198 132L178 49l28-7 37 21-16 64h-16l12-56-24-12 14 73Z"/>
-            <path d="M178 49l28-7 37 21-20 8-24-12Z" fill="var(--city0)"/>
-            <path d="M271 126Q281 74 271 20l15-5 17 5q-10 54 0 106Z"/>
-            <path d="M286 15l17 5q-10 54 0 106h-17Z" fill="url(#windows)"/>
-            <path d="M264 126V49l-20 5v72ZM308 126V67l25-6v65Z"/>
-            <path d="M788 123V71h36v52ZM776 86q20-6 30-18q10 12 30 18ZM782 74q17-5 24-17q7 12 24 17ZM787 62q15-6 19-19q4 13 19 19Z"/>
-          </g>
-          <use href="#grove" y="160"/>
-          <path d="M0 157h896v87H0Z" fill="var(--ground)"/>
-          <path d="M0 206h896v28H0Z" fill="var(--road)"/>
-          <path d="M0 220h896" stroke="var(--glass)" stroke-width="2" stroke-dasharray="24 12"/>
-          <g transform="translate(0 251) scale(1 .52)"><use href="#grove"/></g>
+        <pattern id="office" width="21" height="24" patternUnits="userSpaceOnUse">
+          <path d="M0 2h21M0 8h21M0 14h21M0 20h21" stroke="var(--shine)" stroke-width="2.1" stroke-dasharray="4 3" opacity=".38"/>
+          <path d="M0 2h4M7 8h4M14 20h4M0 20h4" stroke="var(--lit)" stroke-width="1.8"/>
         </pattern>
+        <pattern id="ribs" width="4" height="23" patternUnits="userSpaceOnUse">
+          <path d="M1 0v23" stroke="var(--shine)" stroke-width="1" opacity=".65"/>
+          <path d="M0 1h4" stroke="var(--lit)" stroke-width=".8"/>
+        </pattern>
+        <pattern id="louvers" width="16" height="16" patternUnits="userSpaceOnUse">
+          <path d="M0 1h16M0 5h16M0 9h16M0 13h16" stroke="var(--shine)" stroke-width=".9" opacity=".7"/>
+          <path d="M4 5h7M0 13h4" stroke="var(--lit)" stroke-width="1"/>
+        </pattern>
+        <g id="wisp" fill="var(--cloud)">
+          <path d="M0 0Q6-4 25-3Q32-8 43-7Q56-20 76-12Q84-11 88-7Q101-9 106-4Q132-5 149 0Z"/>
+          <path d="M-12 3Q9 1 56 3L15 4ZM76 4Q109 2 159 4Z"/>
+        </g>
+        <g id="elm">
+          <path d="M-1 0l.4-14 -5-5 6 4 5-7-4 9L1 0" fill="var(--trunk)"/>
+          <path d="M-6-8C-19-9-19-24-11-26C-8-38 6-38 9-29C20-27 21-14 11-11Q2-5-6-8" fill="currentColor"/>
+          <path d="M-14-16Q-18-23-9-26Q-5-39 6-31Q0-30-1-23Q-10-25-14-16" fill="var(--shine)" opacity=".38"/>
+        </g>
+        <g id="poplar">
+          <path d="M-1 0v-23h2V0" fill="var(--trunk)"/>
+          <path d="M0-10C-15-10-9-29-6-39Q-1-58 4-43C8-33 16-11 0-10Z" fill="currentColor"/>
+          <path d="M-8-18Q-11-28-4-44L0-48Q-4-34-2-31Z" fill="var(--shine)" opacity=".3"/>
+        </g>
       </defs>
-      <rect width="100%" height="244" fill="url(#skyline)"/>
+      <circle cx="${sunX}" cy="62" r="68" fill="url(#halo)"/>
+      <circle cx="${sunX}" cy="62" r="${mobile?12:17}" fill="var(--sun)"/>
+      <g class="stars" fill="var(--sun)">
+        ${repeat(58,i=>`<circle cx="${(i*317)%1152-576}" cy="${i*i*19%70+3}" r="${.4+(i%3)*.27}" opacity="${.35+(i%4)*.14}"/>`)}
+      </g>
+      <g opacity=".78">
+        <use href="#wisp" transform="translate(-596 54) scale(.93 .68)"/>
+        <use href="#wisp" transform="translate(-390 36) scale(.62 .52)"/>
+        <use href="#wisp" transform="translate(-279 76) scale(.78 .5)"/>
+        <use href="#wisp" transform="translate(-152 72) scale(.48 .28)"/>
+        <use href="#wisp" transform="translate(1 65) scale(.72 .67)"/>
+        <use href="#wisp" transform="translate(161 52) scale(.73 .61)"/>
+        <use href="#wisp" transform="translate(391 38) scale(1.14 .63)"/>
+      </g>
+      <g class="swifts" fill="none" stroke="var(--landmark)" stroke-linecap="round" stroke-width="1.3">
+        <path d="M-317 57q5-1 8 3q3-5 8-5M-292 50q4 0 6 3q2-4 6-4M-301 65q3-1 5 2q1-3 5-4"/>
+        <path d="M205 65q4-1 7 3q1-5 7-5M220 57q4-1 5 2q2-3 6-3"/>
+      </g>
+      <path d="M-600 97L-546 78l12 2 28-11 16 2 28-10 21 10 22 1 33 12 21-3 59 17 62-13 28 3 27-8 45 14 86-9 42 18 104-9 42 4 65-25 18 5 23-10 16 2 17-6 40 11 52-18 14 5 24-6 36 19 27-4 46 21 28-8 76 22V150H-600Z" fill="var(--hill)" opacity=".65"/>
+      <path d="M-600 95q43-30 108-4t102 8q57-25 98-6t98 14q92-20 211 4t200-9q43-31 100-14t84 1q50-11 90 4t109 6v47H-600Z" fill="var(--city0)" opacity=".8"/>
+      <g opacity=".48" fill="var(--city1)">
+        ${repeat(87,i=>`<path d="M${i*14-605} 148v-${36+(i*71)%24}h${10+(i*13)%16}V148Z"/>`)}
+      </g>
+      <g opacity=".87">${middle}</g>
+      <g transform="translate(${-anchor} 40) scale(${mobile ? .73:.92} .94)">${cctv()}</g>
+      <g transform="translate(${anchor} 16) scale(${mobile ? .83:1} 1)">${zun()}</g>
+      ${width>630 ? `<g transform="translate(-410 60) scale(.95)">${temple()}</g>
+      <g transform="translate(415 57) scale(.91)">${soho()}</g>`:''}
+      ${width>440 ? `<g transform="translate(244 12)">
+        <path d="M-5 130L-1 48h2l4 82" fill="var(--landmark)"/>
+        <path d="M0 49V7" stroke="var(--facet)" stroke-width="1.8"/>
+        <path d="M0 23V2" stroke="var(--pillar)" stroke-dasharray="3 2" stroke-width="1.8"/>
+        <path d="M-6 35h12v12H-6Z" fill="var(--city1)"/>
+        <path d="M-13 40h26l-7 12H-6Z" fill="url(#steelFace)"/>
+        <path d="M-13 40h26M-9 46H9" stroke="var(--crown)" stroke-width="1.5"/>
+      </g>`:''}
+      <path d="M-600 94h1200v52H-600Z" fill="url(#mist)"/>
+      <g opacity=".92">
+        ${repeat(39,i=>tower(i*31-610,107+i*17%20,18+i*7%18,i%3))}
+      </g>
+      ${repeat(63,i=>{
+        const h=.47+(i*13+i*i*3)%49/100;
+        const tree=[2,3,9].includes(i%15) ? 'poplar':'elm';
+        return `<use href="#${tree}" transform="translate(${i*19-590+i*7%9} 151) scale(${i%2?-h:h} ${h})" color="var(--leaf${(i*7%11)%3})"/>`;
+      })}
+      <path d="M-600 179H600v100H-600Z" fill="var(--ground)"/>
+      <path d="M-600 236H600v28H-600Z" fill="var(--road)"/>
+      <path d="M-600 236H600M-600 264H600" stroke="var(--shine)" stroke-width="2"/>
+      <path d="M-600 251H600" stroke="var(--glass)" stroke-width="1.5" stroke-dasharray="20 12"/>
+      ${repeat(67,i=>`<use href="#elm" transform="translate(${i*18-600+i*13%9} 287) scale(${(i%2?-1:1)*(.54+i*23%50/100)} ${.38+(i*7+i*i*3)%45/100})" color="var(--leaf${i%3})"/>`)}
     </svg>`;
   }
 
